@@ -79,7 +79,7 @@ The pages open in the light theme. The button at the top right switches to the d
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     files["CSV and Excel files"] --> check["Validation and<br>batch recognition"]
     live["Sensor readings<br>over HTTP"] --> check
     check --> db[("SQLite")]
