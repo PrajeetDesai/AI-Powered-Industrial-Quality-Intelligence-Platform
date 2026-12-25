@@ -34,7 +34,7 @@ def train(client, **body):
     if r.status_code == 200:
         return r.json()
     assert r.status_code == 202, r.text
-    for _ in range(600):
+    for _ in range(3600):  # up to 30 minutes: on a busy computer training is slow
         j = client.get(f"/api/models/jobs/{r.json()['id']}").json()
         if j["status"] not in ("queued", "running"):
             break

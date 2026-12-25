@@ -40,7 +40,7 @@ def trained(loaded):
     assert c.post("/api/predictions/run", json={"batch_id": "24/0001"}).status_code == 409  # no model yet
     job = c.post("/api/models/train", json={"algorithms": ["ridge", "xgboost"]}).json()
     assert c.post("/api/models/train", json={}).status_code == 409  # one at a time
-    for _ in range(240):
+    for _ in range(3600):  # up to 30 minutes: on a busy computer training is slow
         j = c.get(f"/api/models/jobs/{job['id']}").json()
         if j["status"] not in ("queued", "running"):
             break

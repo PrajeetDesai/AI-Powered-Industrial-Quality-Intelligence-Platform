@@ -384,7 +384,7 @@ PDF reports also contain charts. Reports on demo data are marked as such.
 .venv\Scripts\python -m pytest
 ```
 
-The tests use a temporary folder and never touch `data/`. They train real models, so a full run takes six to nine minutes on a four-thread computer. A single file runs on its own, for example `.venv\Scripts\python -m pytest tests/test_uploads.py`.
+The tests use a temporary folder and never touch `data/`. They train real models, so a full run takes six to nine minutes on a four-thread computer, and longer while other programs keep it busy. A single file runs on its own, for example `.venv\Scripts\python -m pytest tests/test_uploads.py`.
 
 ## Connecting a real plant
 

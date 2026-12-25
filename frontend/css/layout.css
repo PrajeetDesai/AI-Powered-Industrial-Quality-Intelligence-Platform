@@ -45,6 +45,9 @@ img, canvas, svg { display: block; }
 [data-offline] .pulse .lamp { --c: #ff5548; }
 .offline-bar { display: none; position: fixed; inset: 60px 0 auto; z-index: 48; padding: 10px var(--edge); background: #b3261a; color: #fff; font-weight: 600; text-align: center; }
 [data-offline] .offline-bar { display: block; }
+[data-offline] .offer { visibility: hidden; } /* the red bar takes its place */
+[data-offline] .scene { margin-top: 46px; } /* as high as the red bar, so that it covers nothing */
+@media (max-width: 560px) { [data-offline] .scene { margin-top: 68px; } }
 [data-offline] .topbar { height: 60px; } [data-offline] .topbar::before { opacity: 0; } [data-offline] .topbar::after { opacity: 1; }
 
 /* the light tower of a machine: red as long as a running batch has a serious open anomaly */

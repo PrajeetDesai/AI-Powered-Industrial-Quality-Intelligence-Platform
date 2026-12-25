@@ -1,7 +1,8 @@
 """Chooses a Keras backend that really runs on this CPU.
 
 Some TensorFlow builds abort the whole process on older CPUs. So the backend is probed once in a throw-away
-subprocess: TensorFlow first, then Torch if someone installed it. The outcome is cached until the packages change."""
+subprocess: TensorFlow first, then Torch if someone installed it. The outcome is cached until the packages change.
+A probe that ran out of time is not: it only shows that the computer was busy, so the next training probes again."""
 from __future__ import annotations
 
 import json
@@ -10,11 +11,13 @@ import platform
 import subprocess
 import sys
 import warnings
+from functools import lru_cache
 from importlib import metadata
 
 from backend.core.config import DATA_DIR
 
 CACHE = DATA_DIR / "keras_runtime.json"
+TIMED_OUT = "probe timed out"
 PROBE = """
 import os, sys
 os.environ["KERAS_BACKEND"] = sys.argv[1]
@@ -40,11 +43,12 @@ def _key() -> str:
 def cached() -> dict | None:
     try:
         data = json.loads(CACHE.read_text())
-        return data if data.get("key") == _key() else None
+        return data if data.get("key") == _key() and TIMED_OUT not in data.get("attempts", {}).values() else None
     except (OSError, ValueError):
         return None
 
 
+@lru_cache(maxsize=1)  # one process waits for a busy computer only once
 def detect() -> dict:
     if hit := cached():
         return hit
@@ -56,13 +60,13 @@ def detect() -> dict:
             continue
         flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
         try:
-            r = subprocess.run([sys.executable, "-c", PROBE, backend], capture_output=True, text=True, timeout=180, **flags)
+            r = subprocess.run([sys.executable, "-c", PROBE, backend], capture_output=True, text=True, timeout=600, **flags)
             ok = "PROBE_OK" in r.stdout
             lines = [ln.strip() for ln in (r.stderr or "").splitlines() if ln.strip()]
             detail = "ok" if ok else next((ln for ln in reversed(lines) if "AVX" in ln), lines[-1] if lines else f"exit code {r.returncode}")
             out["attempts"][backend] = detail[:300]
         except subprocess.TimeoutExpired:
-            ok, out["attempts"][backend] = False, "probe timed out"
+            ok, out["attempts"][backend] = False, TIMED_OUT
         if ok:
             out["backend"] = backend
             break
