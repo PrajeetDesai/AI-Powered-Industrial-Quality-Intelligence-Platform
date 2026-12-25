@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b3df0">
+  <title>Actual vs Predicted | Industrial AI</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script src="/js/theme.js"></script>
+  <script src="/vendor/chart.umd.js" defer></script>
+  <script type="module" src="/js/pages/actual-vs-predicted.js"></script>
+</head>
+<body data-page="actual-vs-predicted">
+<main class="content">
+<section class="card"><div class="filters"><label class="field">Quality parameter<select id="target"></select></label>
+  <label class="field">Compare<select id="source"><option value="holdout">Holdout batches (kept out of training)</option><option value="live">Live predictions (made before the lab result)</option></select></label><label class="field">Prediction made<select id="stage"></select></label><label class="field">Model<select id="model"></select></label></div></section>
+<div class="grid" id="metrics" data-skeleton="stats"></div>
+<div id="note"></div>
+<div class="grid">
+  <section class="card span-5 pair" data-icon="chart-scatter">
+    <header><div><h2>Agreement</h2><p class="sub">Points on the line are perfect predictions.</p></div></header>
+    <div id="scatter" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-7 pair" data-icon="chart-spline">
+    <header><div><h2>Batch by batch</h2><p class="sub">The shaded band is the prediction interval.</p></div></header>
+    <div id="series" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-12" data-icon="chart-column">
+    <header><div><h2>Prediction error</h2><p class="sub">Predicted minus actual, per batch.</p></div></header>
+    <div id="errors" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-12" data-icon="table-properties">
+    <header><div><h2>Details</h2><p class="sub">The largest errors first.</p></div></header>
+    <div id="table" data-skeleton="rows"></div>
+  </section>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b3df0">
+  <title>Historical Batch Analysis | Industrial AI</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script src="/js/theme.js"></script>
+  <script src="/vendor/chart.umd.js" defer></script>
+  <script type="module" src="/js/pages/batch-analysis.js"></script>
+</head>
+<body data-page="batch-analysis">
+<main class="content">
+<section class="card"><form class="filters" id="pick">
+  <label class="field grow">Batch<input id="batch" list="batches" autocomplete="off" placeholder="Type a batch ID"></label>
+  <label class="field grow">Compare with (optional)<input id="other" list="batches" autocomplete="off" placeholder="Another batch ID"></label>
+  <datalist id="batches"></datalist><label class="field">Sensor<select id="sensor"></select></label>
+  <button class="primary"><i data-icon="search"></i>Show</button></form></section>
+<section class="hero" id="summary"></section>
+<section class="cards" id="results" aria-label="Lab results"></section>
+<div class="grid">
+  <section class="card span-12" data-icon="activity">
+    <header><div><h2>Sensor curve</h2><p class="sub">Rolling values use only earlier readings.</p></div><label class="check hint"><input type="checkbox" id="cleaned"> Show cleaned values</label></header>
+    <div id="curve" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-6" data-icon="waves">
+    <header><div><h2>Variation</h2><p class="sub">Rolling standard deviation.</p></div></header>
+    <div id="std" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-6" data-icon="trending-up">
+    <header><div><h2>Rate of change</h2><p class="sub">Change per hour between readings.</p></div></header>
+    <div id="rate" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-12" data-icon="timer">
+    <header><div><h2>Production phases</h2><p class="sub">Sensor columns show the phase average. Point at a value for its minimum, maximum and standard deviation.</p></div></header>
+    <div id="phases" data-skeleton="rows"></div>
+  </section>
+  <section class="card span-12" data-icon="target">
+    <header><div><h2>Prediction by phase</h2><p class="sub">What the models predict from the readings available at the end of each phase.</p></div></header>
+    <div id="byphase" data-skeleton="rows"></div>
+  </section>
+</div>
+</main>
+</body>
+</html>

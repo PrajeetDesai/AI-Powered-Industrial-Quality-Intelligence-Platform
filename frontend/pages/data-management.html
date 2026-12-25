@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b3df0">
+  <title>Data Upload and Management | Industrial AI</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script src="/js/theme.js"></script>
+  <script src="/vendor/chart.umd.js" defer></script>
+  <script type="module" src="/js/pages/data-management.js"></script>
+</head>
+<body data-page="data-management">
+<main class="content">
+<div class="grid">
+  <section class="card span-12" data-icon="cloud-upload">
+    <header><div><h2>Upload historical data</h2><p class="sub">Sensor readings, lab results or both. The original file is stored unchanged.</p></div></header>
+    <ol class="steps" id="steps"><li aria-current="step">Choose a file</li><li>Match the columns</li><li>Check the result</li></ol>
+    <form class="filters" id="upload"><div class="drop" id="drop"><span class="tile"><i data-icon="cloud-upload"></i></span><div><b id="file-name">Drop a CSV or Excel file here, or click to choose one</b><span class="hint" id="file-note">.csv, .xlsx, .xlsm or .xls</span></div><input id="file" type="file" accept=".csv,.xlsx,.xlsm,.xls" required aria-label="CSV or Excel file"></div>
+      <button class="primary"><i data-icon="arrow-right"></i>Upload and preview</button><a class="btn" id="template"><i data-icon="download"></i>Download template</a></form>
+  </section>
+  <section class="card span-12" id="mapping" hidden></section>
+  <section class="card span-12" id="outcome" hidden></section>
+  <section class="card span-12" data-icon="history">
+    <header><div><h2>Ingestion history</h2><p class="sub">Every upload with its original file, its checks and the batches it brought.</p></div></header>
+    <div id="history" data-skeleton="rows"></div>
+  </section>
+  <section class="card span-12" data-icon="git-branch">
+    <header><div><h2>Data versions</h2><p class="sub">Each version is a different state of the training data: the finished batches with their lab results. Models record the version they were trained on.</p></div></header>
+    <div id="versions" data-skeleton="rows"></div>
+  </section>
+  <section class="card span-12" data-icon="plug-zap">
+    <header><div><h2>Live sensor feed</h2><p class="sub">Send readings from a historian, gateway or script. Each accepted reading updates the prediction and the anomaly check.</p></div></header>
+    <div id="feed" data-skeleton="rows"></div>
+  </section>
+  <section class="card span-12" data-icon="flask-conical">
+    <header><div><h2>Demo data</h2><p class="sub">Synthetic batches to try every page.</p></div></header>
+    <div id="demo" data-skeleton="rows"></div>
+  </section>
+</div>
+</main>
+</body>
+</html>

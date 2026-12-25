@@ -1,0 +1,161 @@
+"""Quality prediction for complete, phase-limited and partial batches, with history and uncertainty."""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import OrderedDict
+from datetime import datetime
+
+import joblib
+import numpy as np
+from sqlalchemy import select
+from sqlalchemy.orm import Session, aliased
+
+from backend.core.config import MODEL_DIR, ProcessConfig
+from backend.database.models import Batch, ModelRecord, Prediction
+from backend.database.session import SessionLocal, load_config
+from backend.features.engineering import cut
+from backend.ingestion.service import load_readings
+from backend.ml.dataset import make_snapshot
+from backend.preprocessing.cleaning import clean_batch
+
+log = logging.getLogger("industrial_ai.prediction")
+_cache: OrderedDict[str, dict] = OrderedDict()
+_lock = threading.Lock()
+
+
+class PredictionUnavailable(ValueError):
+    pass
+
+
+def load_bundle(rec: ModelRecord) -> dict:
+    """Load a stored model with its own preprocessing configuration (small LRU cache)."""
+    with _lock:
+        if rec.path in _cache:
+            _cache.move_to_end(rec.path)
+            return _cache[rec.path]
+        path = MODEL_DIR / rec.path
+        if not path.exists():
+            raise PredictionUnavailable(f"The model file for {rec.target} is missing. Train the models again.")
+        try:
+            bundle = joblib.load(path)
+        except Exception as exc:
+            log.exception("model file %s cannot be read", rec.path)
+            raise PredictionUnavailable(f"The model file for {rec.target} cannot be read. Train the models again.") from exc
+        _cache[rec.path] = bundle
+        bundle["cfg"] = ProcessConfig(**bundle["config"])
+        while len(_cache) > 12:
+            _cache.popitem(last=False)
+        return bundle
+
+
+def forget_bundle(path: str) -> None:
+    with _lock:
+        _cache.pop(path, None)
+
+
+def warm_up(scope: str) -> None:
+    """Load the models in use and the explanation library before the first click. On older computers that import takes seconds."""
+    time.sleep(2)  # the first page comes first
+    try:
+        with SessionLocal() as db:
+            models = list(active_models(db, scope, load_config(db)).values())
+            for m in models:
+                load_bundle(m)
+        if models:
+            import shap  # noqa: F401
+    except Exception as exc:  # nothing here is needed for the platform to work
+        log.warning("warm-up stopped: %s", exc)
+
+
+def active_models(db: Session, scope: str, cfg: ProcessConfig) -> dict[str, ModelRecord]:
+    """The model in use for each quality parameter, in the order of the settings.
+
+    Only models trained in the same scope: a demo model can never score a production batch."""
+    found = {m.target: m for m in db.scalars(select(ModelRecord).where(ModelRecord.scope == scope, ModelRecord.active.is_(True)))}
+    return {t: found[t] for t in cfg.targets if t in found}
+
+
+def spec_status(value: float, lower: float | None, upper: float | None, tdef) -> str:
+    if tdef is None or (tdef.lsl is None and tdef.usl is None):
+        return "no_spec"
+    lsl, usl = tdef.lsl if tdef.lsl is not None else -np.inf, tdef.usl if tdef.usl is not None else np.inf
+    if not lsl <= value <= usl:
+        return "out_of_spec"
+    return "at_risk" if lower is not None and (lower < lsl or upper > usl) else "in_spec"
+
+
+def snapshot_for(db: Session, batch: Batch, bundle: dict, *, phase=None, progress=None, until=None):
+    """Clean and featurise a batch up to a cut-off using the configuration the model was trained with."""
+    cfg = bundle["cfg"]
+    raw = load_readings(db, batch.id)
+    if phase and phase not in cfg.phase_names:
+        raise PredictionUnavailable(f"Unknown phase '{phase}'.")
+    part = cut(raw, phase=phase, progress=progress, until=until, cfg=cfg) if len(raw) else raw
+    if len(part) < 2:
+        raise PredictionUnavailable("At least two sensor readings are needed at this point of the batch.")
+    whole = len(part) == len(raw) and batch.status == "completed"
+    df, report = clean_batch(part, cfg)
+    return make_snapshot(df, cfg, batch.id, whole, batch.start_time), df, report, whole
+
+
+def extrapolation(bundle: dict, x: np.ndarray) -> float:
+    """Share of features outside the range seen in training; intervals are not reliable when this is large."""
+    lo, hi = bundle["range"]
+    pad = 0.05 * np.where(np.isfinite(hi - lo), hi - lo, 0)
+    ok = np.isfinite(x) & np.isfinite(lo) & np.isfinite(hi)
+    return float(((x < lo - pad) | (x > hi + pad))[ok].mean()) if ok.any() else 1.0
+
+
+def predict(db: Session, batch: Batch, cfg: ProcessConfig, *, phase: str | None = None, progress: float | None = None,
+            until: datetime | None = None, trigger: str = "manual", store: bool = True) -> dict:
+    models = active_models(db, batch.scope, cfg)
+    if not models:
+        kind = "demo" if batch.scope == "demo" else "production"
+        raise PredictionUnavailable(f"No trained {kind} model yet. Train models on {kind} data first.")
+    rows, snaps, report, last = [], {}, {}, None
+    for target, rec in models.items():
+        b = load_bundle(rec)
+        key = str(b["cfg"].feature_signature())
+        if key not in snaps:
+            snaps[key] = snapshot_for(db, batch, b, phase=phase, progress=progress, until=until)
+        snap, df, report, whole = snaps[key]
+        last = df.iloc[-1]
+        value = float(b["model"].predict(snap)[0])
+        half = b["widths"].get(last.phase, b["widths"]["*"])
+        mode = "batch" if whole else "phase" if phase else "partial"
+        rows.append(Prediction(
+            batch_pk=batch.id, scope=batch.scope, target=target, value=value, lower=value - half, upper=value + half,
+            status=spec_status(value, value - half, value + half, cfg.targets[target]), phase=last.phase,
+            progress=1.0 if whole else round(float(min(0.99, last.elapsed / b["cfg"].planned_total)), 4), reading_ts=last.ts.to_pydatetime(),
+            model_id=rec.id, algorithm=rec.algorithm, trigger=trigger, mode=mode, in_training=batch.id in b["train_batches"],
+            extrapolation=round(extrapolation(b, snap.X[0]), 4), created_at=datetime.now()))
+    if store:
+        db.add_all(rows)
+        db.commit()
+    return {"batch_id": batch.batch_id, "scope": batch.scope, "demo": batch.scope == "demo", "phase": last.phase if last is not None else None,
+            "reading_ts": last.ts if last is not None else None, "cleaning": report, "predictions": [prediction_dict(r, cfg) for r in rows]}
+
+
+def prediction_dict(p: Prediction, cfg: ProcessConfig) -> dict:
+    t = cfg.targets.get(p.target)
+    return {"id": p.id, "target": p.target, "label": t.label if t else p.target, "unit": t.unit if t else "", "decimals": t.decimals if t else 3,
+            "value": p.value, "lower": p.lower, "upper": p.upper, "lsl": t.lsl if t else None, "usl": t.usl if t else None, "status": p.status,
+            "phase": p.phase, "progress": p.progress, "reading_ts": p.reading_ts, "algorithm": p.algorithm, "model_id": p.model_id,
+            "trigger": p.trigger, "mode": p.mode, "in_training": p.in_training, "extrapolation": p.extrapolation, "created_at": p.created_at,
+            "demo": p.scope == "demo"}
+
+
+def latest_predictions(db: Session, batch_pks: list[int], cfg: ProcessConfig) -> dict[int, list[dict]]:
+    """The current prediction per target for each batch: the one that used the most readings.
+
+    A prediction from part of a batch never replaces it, however late somebody asked for it."""
+    out: dict[int, dict[str, dict]] = {}
+    p = aliased(Prediction)
+    for target in cfg.targets:
+        current = select(p.id).where(p.batch_pk == Batch.id, p.target == target).order_by(p.reading_ts.desc(), p.id.desc()).limit(1).scalar_subquery()
+        for i in range(0, len(batch_pks), 500):
+            for row in db.scalars(select(Prediction).where(Prediction.id.in_(select(current).where(Batch.id.in_(batch_pks[i:i + 500]))))):
+                out.setdefault(row.batch_pk, {})[target] = prediction_dict(row, cfg)
+    return {k: [v[t] for t in cfg.targets if t in v] for k, v in out.items()}

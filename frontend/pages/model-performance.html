@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b3df0">
+  <title>Model Performance | Industrial AI</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script src="/js/theme.js"></script>
+  <script src="/vendor/chart.umd.js" defer></script>
+  <script type="module" src="/js/pages/model-performance.js"></script>
+</head>
+<body data-page="model-performance">
+<main class="content">
+<div class="grid">
+  <section class="card span-12" data-icon="play">
+    <header><div><h2>Train models</h2><p class="sub">Choose what to train. Finished models are compared and the best validated one is used.</p></div></header>
+    <div id="train" data-skeleton="rows"></div><div id="job"></div>
+  </section>
+  <section class="card span-12" data-icon="award">
+    <header><div><h2>Model comparison</h2><p class="sub">The model with the lowest validation error is selected. The holdout errors are measured afterwards on the newest batches.</p></div><label class="pick">Parameter <select id="target"></select></label></header>
+    <div id="compare" data-skeleton="rows"></div>
+  </section>
+  <section class="card span-6" data-icon="chart-bar-big">
+    <header><div><h2>Error by algorithm</h2><p class="sub">Lower is better. A training error far below the validation error shows overfitting.</p></div></header>
+    <div id="rmse" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-6" data-icon="clock">
+    <header><div><h2>How early is the prediction useful?</h2><p class="sub">Holdout RMSE of the model in use, by the phase in which it predicts.</p></div></header>
+    <div id="phase" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-12" data-icon="git-branch">
+    <header><div><h2>Model versions</h2><p class="sub">Every trained model of this parameter is kept until you delete it. Any of them can be used again.</p></div></header>
+    <div id="versions" data-skeleton="rows"></div>
+  </section>
+  <section class="card span-12" data-icon="history">
+    <header><div><h2>Training history</h2></div></header>
+    <div id="jobs" data-skeleton="rows"></div>
+  </section>
+</div>
+</main>
+</body>
+</html>

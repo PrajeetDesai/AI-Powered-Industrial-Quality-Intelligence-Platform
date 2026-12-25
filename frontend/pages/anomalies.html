@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b3df0">
+  <title>Anomaly Detection | Industrial AI</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script src="/js/theme.js"></script>
+  <script src="/vendor/chart.umd.js" defer></script>
+  <script type="module" src="/js/pages/anomalies.js"></script>
+</head>
+<body data-page="anomalies">
+<main class="content">
+<div class="grid" id="stats" data-skeleton="stats"></div>
+<section class="card"><form class="filters" id="filters">
+  <label class="field grow">Batch<input id="search" type="search" placeholder="Batch ID"></label>
+  <label class="field">Severity<select id="severity"><option value="">All</option><option value="critical">Critical</option><option value="high">High</option><option value="warning">Warning</option></select></label>
+  <label class="field">Variable<select id="variable"></select></label><label class="field">Detected by<select id="method"></select></label><label class="field">Phase<select id="phase"></select></label>
+  <label class="field">State<select id="ack"><option value="false">Open</option><option value="true">Acknowledged</option><option value="">All</option></select></label>
+  <button type="reset"><i data-icon="rotate-ccw"></i>Clear</button><button type="button" id="detect"><i data-icon="refresh-cw"></i>Check all batches again</button></form></section>
+<div class="grid">
+  <section class="card span-12" data-icon="triangle-alert">
+    <header><div><h2>Anomalies</h2><p class="sub">Select a row to see the reading against its usual profile.</p></div></header>
+    <div id="list" data-skeleton="rows"></div>
+  </section>
+  <section class="card span-12" id="chart-card" data-icon="activity" hidden>
+    <header><div><h2 id="chart-title"></h2><p class="sub">The shaded band is the usual range at each moment of the phase, learned from completed batches.</p></div></header>
+    <div id="chart"></div><div id="why"></div>
+  </section>
+  <section class="card span-6" data-icon="chart-bar-big">
+    <header><div><h2>By variable</h2><p class="sub">Which readings stand out most often.</p></div></header>
+    <div id="by-variable" data-skeleton="chart"></div>
+  </section>
+  <section class="card span-6" data-icon="scan-search">
+    <header><div><h2>By detection method</h2><p class="sub">Limits, process monitoring and Isolation Forest.</p></div></header>
+    <div id="by-method" data-skeleton="chart"></div>
+  </section>
+</div>
+</main>
+</body>
+</html>

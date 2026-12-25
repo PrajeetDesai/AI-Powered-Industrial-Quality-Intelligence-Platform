@@ -1,0 +1,3 @@
+# start.bat needs Windows line endings, also when the project is downloaded as a ZIP file
+* text=auto
+*.bat text eol=crlf

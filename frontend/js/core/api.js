@@ -1,0 +1,59 @@
+import { API_PORT } from "../config.js";
+
+export const API_BASE = `${location.protocol}//${location.hostname}:${API_PORT}`;
+
+export class ApiError extends Error {
+  constructor(message, status, data) { super(message); this.status = status; this.data = data; }
+}
+
+const underway = new Map(); // identical reads that are still running share one request
+let signIn = null;
+/** The page frame registers the dialog that asks for the access key. */
+export const onSignIn = (fn) => { signIn = fn; };
+
+function url(path, query) {
+  const u = new URL(API_BASE + path);
+  for (const [k, v] of Object.entries(query || {})) if (v !== "" && v != null) u.searchParams.set(k, v);
+  return u;
+}
+
+function message(data, status) {
+  const d = data?.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((e) => `${(e.loc || []).filter((x) => x !== "body").join(" › ")}: ${e.msg.replace(/^Value error, /, "")}`).join("; ");
+  if (d?.message) return `${d.message} ${(d.issues || []).slice(0, 3).map((i) => i.reason).join("; ")}`;
+  return `Request failed (${status}).`;
+}
+
+async function send(path, method, body, query, again = false) {
+  const init = { method, headers: {}, credentials: "include" };
+  if (method === "GET") init.signal = AbortSignal.timeout(60000);
+  if (body instanceof FormData) init.body = body;
+  else if (body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
+  let res;
+  try { res = await fetch(url(path, query), init); }
+  catch (e) {
+    if (e.name === "TimeoutError") throw new ApiError("The backend did not answer within a minute. Try again.", 0);
+    document.body.dataset.offline = "1";
+    throw new ApiError(`The backend on port ${API_PORT} is not reachable. Start it with: python run.py`, 0);
+  }
+  delete document.body.dataset.offline;
+  const data = await res.json().catch(() => null);
+  if (res.status === 401 && signIn && path !== "/api/session") {
+    if (again) throw new ApiError("The browser did not keep the sign-in. Allow cookies for this address.", 401);
+    await signIn();
+    return send(path, method, body, query, true);
+  }
+  if (!res.ok) throw new ApiError(message(data, res.status), res.status, data);
+  return data;
+}
+
+export function api(path, { method = "GET", body, query } = {}) {
+  if (method !== "GET") return send(path, method, body, query);
+  const key = url(path, query).href;
+  if (!underway.has(key)) underway.set(key, send(path, method, body, query).finally(() => underway.delete(key)));
+  return underway.get(key);
+}
+
+export const fileUrl = (path, query) => url(path, query).href;
+export const batchPath = (id, sub = "") => `/api/batches/${encodeURIComponent(id)}${sub}`;

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b3df0">
+  <title>Settings | Industrial AI</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script src="/js/theme.js"></script>
+  <script src="/vendor/chart.umd.js" defer></script>
+  <script type="module" src="/js/pages/settings.js"></script>
+</head>
+<body data-page="settings">
+<main class="content">
+<nav class="jump" id="jump" aria-label="Sections"></nav>
+<div class="grid">
+<section class="card span-4 pair" id="look" data-icon="sun"><header><div><h2>Appearance</h2><p class="sub">Remembered in this browser.</p></div></header><div id="view" data-skeleton="rows"></div></section>
+<section class="card span-8 pair" id="updates" data-icon="bell"><header><div><h2>Live updates and notifications</h2><p class="sub">How often the live pages ask for new readings, and which anomalies pop up.</p></div></header><div id="live"></div></section>
+</div>
+<form id="config"></form>
+<section class="card" id="about" data-icon="server"><header><div><h2>System</h2><p class="sub">What this installation runs on, and its latest problems.</p></div></header><div id="system" data-skeleton="rows"></div></section>
+</main>
+</body>
+</html>

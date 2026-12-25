@@ -1,0 +1,55 @@
+{
+  "phases": [
+    {"name": "Charging", "planned_minutes": 30, "aliases": ["charge", "loading", "filling"]},
+    {"name": "Heating", "planned_minutes": 50, "aliases": ["heat", "heat up", "ramp"]},
+    {"name": "Reaction", "planned_minutes": 90, "aliases": ["react", "rxn", "mixing", "cooking"]},
+    {"name": "Cooling", "planned_minutes": 60, "aliases": ["cool", "cool down"]},
+    {"name": "Finishing", "planned_minutes": 40, "aliases": ["finish", "holding", "discharge", "drying"]}
+  ],
+  "sensors": {
+    "temperature": {"label": "Temperature", "unit": "°C", "min": -10, "max": 200, "aliases": ["temp", "temperature c", "reactor temp", "tt"]},
+    "pressure": {"label": "Pressure", "unit": "bar", "min": 0, "max": 16, "aliases": ["press", "reactor pressure", "pt"]},
+    "agitator_speed": {"label": "Agitator speed", "unit": "rpm", "min": 0, "max": 500, "aliases": ["rpm", "agitator", "agitator rpm", "stirrer speed", "mixer speed"]},
+    "flow_rate": {"label": "Flow rate", "unit": "L/min", "min": 0, "max": 300, "aliases": ["flow", "feed rate", "ft"]},
+    "inline_ph": {"label": "Inline pH", "unit": "pH", "min": 0, "max": 14, "aliases": ["process ph", "ph sensor", "ph probe"]},
+    "viscosity": {"label": "Viscosity", "unit": "cP", "min": 0, "max": 20000, "aliases": ["visc", "torque viscosity"]},
+    "humidity": {"label": "Ambient humidity", "unit": "%RH", "min": 0, "max": 100, "aliases": ["rh", "relative humidity"]}
+  },
+  "targets": {
+    "final_ph": {"label": "Final pH", "unit": "pH", "lsl": 6.6, "usl": 7.4, "valid_min": 0, "valid_max": 14, "decimals": 2, "aliases": ["ph", "ph final", "lab ph", "product ph"]},
+    "specific_gravity": {"label": "Specific gravity", "unit": "SG", "lsl": 1.035, "usl": 1.065, "valid_min": 0.5, "valid_max": 3, "decimals": 4, "aliases": ["sg", "final sg", "density", "lab sg"]},
+    "moisture": {"label": "Moisture", "unit": "%", "lsl": 9.0, "usl": 13.0, "valid_min": 0, "valid_max": 100, "decimals": 2, "aliases": ["moisture content", "moisture pct", "final moisture", "lod"]}
+  },
+  "preprocessing": {
+    "forward_fill_limit": 3,
+    "spike_window": 7,
+    "spike_sigma": 8,
+    "spike_action": "replace",
+    "rolling_window": 6
+  },
+  "identification": {
+    "gap_minutes": 120
+  },
+  "anomaly": {
+    "z_warning": 3.5,
+    "z_high": 5,
+    "z_critical": 8,
+    "change_z": 6,
+    "shift_z": 2.5,
+    "shift_points": 8,
+    "trend_points": 7,
+    "contamination": 0.01,
+    "min_batches": 15
+  },
+  "training": {
+    "algorithms": ["ridge", "random_forest", "xgboost", "catboost", "lstm"],
+    "cv_folds": 3,
+    "test_fraction": 0.2,
+    "min_batches": 30,
+    "min_batches_lstm": 60,
+    "snapshots_per_phase": 2,
+    "sequence_steps": 30,
+    "lstm_epochs": 25,
+    "interval_coverage": 0.9
+  }
+}
