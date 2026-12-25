@@ -20,7 +20,12 @@ It is read-only towards the plant. Data comes in; no command ever goes out to a 
 On Windows:
 
 1. Install 64-bit [Python 3.12](https://www.python.org/downloads/).
-2. Clone or download this repository.
+2. Download this repository (*Code*, *Download ZIP*) or clone it:
+
+   ```
+   git clone https://github.com/PrajeetDesai/AI-Powered-Industrial-Quality-Intelligence-Platform.git
+   ```
+
 3. Double-click `start.bat` in the project folder. The first start downloads the libraries, about 1 GB.
 4. Open http://localhost:6173, then *Data upload* and *Load demo data*. Creating the batches and training the models takes some minutes.
 
