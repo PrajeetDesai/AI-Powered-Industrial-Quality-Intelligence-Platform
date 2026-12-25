@@ -1,5 +1,5 @@
 // Small DOM helpers. Text always goes in as text nodes, so uploaded names can never inject markup.
-import { hueOf, icon } from "./icons.js";
+import { icon } from "./icons.js";
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -59,6 +59,8 @@ export const dt = (v, withDate = true) => {
   return new Date(v).toLocaleString("en-GB", { ...(withDate ? { day: "2-digit", month: "short", year: "numeric" } : {}), hour: "2-digit", minute: "2-digit" });
 };
 export const unit = (u) => (u && u !== "pH" && u !== "SG" ? ` ${u}` : "");
+/** A name inside a sentence: "Final pH" becomes "final pH", abbreviations stay as they are. */
+export const low = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 export const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 /** Minutes as "3 h 45 min". */
 export const span = (minutes) => { const m = Math.max(0, Math.round(minutes)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`; };
@@ -70,18 +72,15 @@ const STATUS = {
   running: ["info", "Running"], completed: ["good", "Completed"], warning: ["warning", "Warning"], high: ["high", "High"], critical: ["critical", "Critical"],
   uploaded: ["info", "Not processed"], processed: ["good", "Processed"], failed: ["critical", "Failed"], queued: ["info", "Queued"],
 };
-const SIGN = { good: "check", warning: "triangle-alert", high: "arrow-up", critical: "octagon-alert", info: "activity", "": "minus" };
-export const tag = (key, text) => { const [c, t] = STATUS[key] || ["", key]; return h("span", { class: `tag ${c}` }, icon(SIGN[c]), text || t); };
+export const tag = (key, text) => { const [c, t] = STATUS[key] || ["", key]; return h("span", { class: `tag ${c}` }, h("i", { class: "lamp" }), text || t); };
 export const plain = (text, title) => h("span", { class: "tag plain", title }, text);
-/** The colour class of a status, for icon tiles and bars. */
-export const tone = (key) => `t-${STATUS[key]?.[0] || "info"}`;
 const RANK = ["no_spec", "in_spec", "at_risk", "out_of_spec"];
 export const worst = (list) => list.reduce((a, p) => (RANK.indexOf(p.status) > RANK.indexOf(a) ? p.status : a), list[0]?.status);
 export const forecast = (list) => { const w = worst(list); return tag(w, { in_spec: "Forecast in spec", at_risk: "Forecast at risk", out_of_spec: "Forecast out of spec" }[w]); };
 
 // --- building blocks ----------------------------------------------------------------------
-/** An icon on a coloured tile. "own" takes the colour of the card around it, a status class like "t-critical" its own. */
-export const tile = (name, cls = "") => h("span", { class: `tile ${cls}`, style: /\b(own|t-)/.test(cls) || !hueOf(name) ? {} : { "--tone": hueOf(name) } }, icon(name));
+/** A larger icon for messages. A status class like "t-critical" gives it a colour. */
+export const tile = (name, cls = "") => h("span", { class: `tile ${cls}` }, icon(name));
 
 /** columns: [{label, value: row => text|Node, num, cls}]. On phones each row becomes a small card, unless `stack` is off. */
 export function table(columns, rows, { onRow, selected, empty: none = "Nothing to show.", stack = true, cls = "" } = {}) {
@@ -96,13 +95,13 @@ export function table(columns, rows, { onRow, selected, empty: none = "Nothing t
 export const empty = (text, ...actions) => h("div", { class: "empty" }, tile("inbox"), h("p", {}, text), ...actions);
 export const notice = (kind, ...content) => h("div", { class: `notice ${kind}` }, icon({ warning: "triangle-alert", critical: "octagon-alert", good: "circle-check" }[kind] || "info"), h("div", {}, ...content));
 /** A key figure. `extra` is a small visual under it, `tone` one of good, warning, high, critical, info. */
-export const stat = (label, value, note, { small, icon: sign = "activity", tone: t = "", extra } = {}) => h("div", { class: `card stat span-3 ${t && `t-${t}`}` },
-  h("div", { class: "label" }, label), h("div", { class: "value" }, value, small && h("small", {}, ` ${small.trim()}`)), tile(sign, t && "own"), note && h("div", { class: "note" }, note), extra && h("div", { class: "extra" }, extra));
+export const stat = (label, value, note, { small, tone: t = "", extra } = {}) => h("div", { class: `figure ${t && `t-${t}`}` },
+  h("div", { class: "label" }, label), h("div", { class: "value" }, value, small && h("small", {}, ` ${small.trim()}`)), note && h("div", { class: "note" }, note), extra && h("div", { class: "extra" }, extra));
 
 /** Grey placeholders while the first data is on its way. */
 export function skeleton(kind) {
   const some = (n, cls) => Array.from({ length: n }, () => h("div", { class: `sk ${cls}` }));
-  return { stats: () => some(4, "stat span-3"), forecasts: () => some(3, "forecast-sk"), rows: () => some(5, "line"), chart: () => some(1, "block") }[kind]();
+  return { stats: () => some(4, "short"), rows: () => some(5, "line"), chart: () => some(1, "block") }[kind]();
 }
 
 export function toast(content, isError = false, seconds = isError ? 9 : 4.5, sign = isError ? "octagon-alert" : "circle-check") {
@@ -150,6 +149,18 @@ export function poll(fn, ms) {
 
 /** How often live pages refresh, from the settings. `times` slows down the parts that change less often. */
 export const refreshMs = (settings, times = 1) => (settings?.live.refresh_seconds ?? 5) * 1000 * times;
+
+/** Shows the choices of a select as a row of pills. The select stays in the page and keeps the value; `paint` gives a pill its colour. */
+export function pills(select, name, paint) {
+  const box = h("div", { class: "pills", role: "group", "aria-label": name });
+  const draw = () => patch(box, [...select.options].map((o) => h("button", { type: "button", "aria-pressed": String(o.value === select.value), style: paint ? paint(o.value) : {}, onclick: () => { select.value = o.value; select.dispatchEvent(new Event("change", { bubbles: true })); } }, paint && h("i"), o.text)));
+  select.addEventListener("change", draw);
+  new MutationObserver(draw).observe(select, { childList: true });
+  select.hidden = true;
+  select.after(box);
+  draw();
+  return draw;
+}
 
 export const options = (list, chosen, all) => [all && h("option", { value: "" }, all), ...list.map(([v, t]) => h("option", { value: v, selected: String(v) === String(chosen ?? "") }, t))];
 

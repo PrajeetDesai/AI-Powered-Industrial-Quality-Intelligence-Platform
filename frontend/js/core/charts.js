@@ -3,9 +3,10 @@ import { h, patch, sig, table } from "./ui.js";
 
 const live = new Map(); // canvas -> {chart, make}
 const switched = new WeakMap(); // canvas -> labels of the series that were switched off in its legend
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-export const COLORS = { temperature: "--s2", pressure: "--s1", agitator_speed: "--s4", flow_rate: "--s3", inline_ph: "--s5", viscosity: "--s7", humidity: "--s6" };
+let place = document.documentElement; // the canvas that is being drawn: on a dark screen the colours differ from the rest of the page
+const css = (name) => getComputedStyle(place.isConnected ? place : document.documentElement).getPropertyValue(name).trim();
+const calm = document.documentElement.dataset.motion === "off";
+export const COLORS = { temperature: "--s6", pressure: "--s4", agitator_speed: "--s2", flow_rate: "--s7", inline_ph: "--s1", viscosity: "--s3", humidity: "--s5" };
 
 const veil = (hex, share) => hex + Math.round(share * 255).toString(16).padStart(2, "0"); // a series colour with transparency
 /** A series colour that fades out: downwards under a line, towards the start of a horizontal bar. */
@@ -18,12 +19,31 @@ const fade = (hex, from, to, across = false) => ({ chart: c }) => {
   return g;
 };
 
+/** The area beyond a limit is hatched, like the forbidden zone on a factory floor. */
+let hatch = {};
+function hatched(ctx, color) {
+  if (hatch.color !== color) {
+    const tile = document.createElement("canvas"), t = tile.getContext("2d");
+    tile.width = tile.height = 12;
+    t.strokeStyle = color; t.globalAlpha = 0.42; t.lineWidth = 2.6;
+    t.beginPath(); for (const d of [-12, 0, 12]) { t.moveTo(d, 12); t.lineTo(d + 12, 0); } t.stroke();
+    hatch = { color, tile };
+  }
+  return ctx.createPattern(hatch.tile, "repeat");
+}
+
 const guides = {
   id: "guides",
   beforeDatasetsDraw(c, _, o) {
-    const { ctx, chartArea: a, scales: { x } } = c, marks = o.phases || [];
+    const { ctx, chartArea: a, scales: { x, y } } = c, marks = o.phases || [];
     if (!a) return;
+    place = c.canvas;
     ctx.save();
+    for (const [limit, from, to] of [[o.zones?.usl, () => a.top, (v) => v], [o.zones?.lsl, (v) => v, () => a.bottom]]) {
+      if (limit == null) continue;
+      const at = Math.max(a.top, Math.min(a.bottom, y.getPixelForValue(limit))), top = from(at), tall = to(at) - top;
+      if (tall > 1) { ctx.fillStyle = hatched(ctx, css("--critical")); ctx.fillRect(a.left, top, a.right - a.left, tall); }
+    }
     ctx.font = `600 12px ${css("--font")}`;
     for (const [i, m] of marks.entries()) { // the phases as quiet bands, their names above the plot
       const from = Math.max(a.left, x.getPixelForValue(m.at)), to = marks[i + 1] ? x.getPixelForValue(marks[i + 1].at) : a.right;
@@ -36,10 +56,11 @@ const guides = {
     ctx.restore();
   },
   afterDatasetsDraw(c, _, o) {
+    place = c.canvas;
     if (o.goal) goal(c, o.goal);
     const pts = o.now && c.getDatasetMeta(0).data, i = pts ? c.data.datasets[0].data.findLastIndex((p) => (p?.y ?? p) != null) : -1;
     if (i < 0 || !pts[i]) return;
-    knob(c.ctx, pts[i].x, pts[i].y, css(o.now), css("--surface")); // the newest reading of a live curve
+    knob(c.ctx, pts[i].x, pts[i].y, css(o.now), css("--page")); // the newest reading of a live curve
   },
 };
 function knob(ctx, x, y, edge, inside) {
@@ -56,17 +77,17 @@ function goal(c, { from, at, value, lower, upper, color, big, small, names = [] 
   stroke(2.2, [1, 7], 1, x.getPixelForValue(from), level, end, level);
   if (lower != null && upper != null) stroke(8, [], 0.3, end, y.getPixelForValue(lower), end, y.getPixelForValue(upper));
   ctx.restore();
-  knob(ctx, x.getPixelForValue(from), level, shade, css("--surface"));
+  knob(ctx, x.getPixelForValue(from), level, shade, css("--page"));
   knob(ctx, end, level, shade, shade);
   if (c.width - a.right < 100) return;
   ctx.save();
-  ctx.fillStyle = css("--ink"); ctx.font = `780 19px ${css("--font")}`; ctx.fillText(big, end + 17, level + 1);
+  ctx.fillStyle = css("--ink"); ctx.font = `680 21px ${css("--show")}`; ctx.fillText(big, end + 17, level + 1);
   ctx.fillStyle = css("--ink-2"); ctx.font = `600 12px ${css("--font")}`; ctx.fillText(small, end + 17, level + 17);
   for (const n of names) { const p = y.getPixelForValue(n.at); ctx.fillText(n.text, end + 17, n.at > value ? Math.min(p + 4, level - 21) : Math.max(p + 4, level + 35)); } // never on top of each other
   ctx.restore();
 }
 
-function base({ xTitle, yTitle, xType = "category", phases, now, goal: aim, room = 0, bare = false, crosshair = false, xTicks = {}, yTicks = {}, x = {}, y = {}, tooltip = {}, horizontal = false, grace }) {
+function base({ xTitle, yTitle, xType = "category", phases, zones, now, goal: aim, room = 0, bare = false, crosshair = false, xTicks = {}, yTicks = {}, x = {}, y = {}, tooltip = {}, horizontal = false, grace }) {
   const axis = (title, ticks, extra, grid) => ({
     title: { display: !!title, text: title, color: css("--ink-2"), font: { size: 12, weight: 600 }, padding: 6 }, display: !bare, border: { display: false }, grid: { color: css("--grid"), display: grid, drawTicks: false },
     ticks: { color: css("--ink-2"), font: { size: 12, weight: 500 }, padding: 9, maxRotation: 0, autoSkipPadding: 18, includeBounds: false, ...ticks }, ...extra });
@@ -77,13 +98,14 @@ function base({ xTitle, yTitle, xType = "category", phases, now, goal: aim, room
     scales: { x: axis(xTitle, xTicks, { type: horizontal ? "linear" : xType, ...x }, horizontal), y: axis(yTitle, yTicks, { type: horizontal ? "category" : "linear", ...(grace ? { grace } : {}), ...y }, !horizontal) },
     plugins: {
       legend: { display: false },
-      tooltip: { backgroundColor: css("--tip"), titleColor: css("--tip-ink"), bodyColor: css("--tip-ink"), padding: 13, cornerRadius: 14, caretSize: 0, caretPadding: 10, boxPadding: 6, bodySpacing: 5, titleFont: { size: 13, weight: 700 }, bodyFont: { size: 13, weight: 500 }, usePointStyle: true, filter: (i) => !i.dataset.label.startsWith("_"), ...tooltip },
-      guides: { phases, crosshair, now, goal: aim },
+      tooltip: { backgroundColor: css("--tip"), titleColor: css("--tip-ink"), bodyColor: css("--tip-ink"), padding: 13, cornerRadius: { topLeft: 3, topRight: 3, bottomLeft: 3, bottomRight: 18 }, caretSize: 0, caretPadding: 12, boxPadding: 6, bodySpacing: 5, titleFont: { size: 14, weight: 650 }, bodyFont: { size: 13.5, weight: 500 }, usePointStyle: true, filter: (i) => !i.dataset.label.startsWith("_"), ...tooltip },
+      guides: { phases, zones, crosshair, now, goal: aim },
     },
   };
 }
 
 function render(canvas, make) {
+  place = canvas;
   Chart.defaults.font.family = css("--font");
   for (const [cv, o] of live) if (!cv.isConnected && cv !== canvas) { o.chart.destroy(); live.delete(cv); }
   const cfg = make(), old = live.get(canvas);
@@ -127,9 +149,11 @@ function xy(s, labels, [from, to]) {
 }
 
 /** series: [{label, data, color:"--s1", width, dash, points, fill, area, across, column}]; labels are categories or numbers, `range` widens a number axis.
+ *  `tones` colours single points (names of colours, one per point), `sizes` are their radii, `zones` hatches the area beyond { lsl, usl }.
  *  A range is a pair: its upper end with a label that starts with "_", then its lower end with `fill`. `column` names a series in the data table.
- *  `area` shades the space under a line, `now` marks the newest reading, `goal` the value expected at the end, `bare` is for small curves without axes whose card already names the value. */
-export function line(canvas, { labels, series, xTitle, yTitle, phases, numeric = false, range = [], decimals, xLabel, xTicks, y, now = false, goal: aim, bare = false }) {
+ *  `area` shades the space under a line, `now` marks the newest reading, `goal` the value expected at the end, `bare` is for small curves without axes whose card already names the value.
+ *  `quiet` leaves out the tooltip and the data table: the page has its own for several curves together. */
+export function line(canvas, { labels, series, xTitle, yTitle, phases, zones, numeric = false, range = [], decimals, xLabel, xTicks, y, now = false, goal: aim, bare = false, quiet = false }) {
   const ends = [range[0] ?? labels[0] ?? 0, range[1] ?? labels.at(-1) ?? 1], room = aim && canvas.parentElement.clientWidth > 620 ? 142 : 0; // room for names beside the plot
   const known = series.flatMap((s) => s.data).filter((v) => v != null), lo = known.reduce((a, v) => Math.min(a, v), Infinity), hi = known.reduce((a, v) => Math.max(a, v), -Infinity);
   if (lo >= 0 && lo < (hi - lo) * 0.04) y = { min: 0, ...y }; // the room under the curve never reaches below zero
@@ -139,15 +163,16 @@ export function line(canvas, { labels, series, xTitle, yTitle, phases, numeric =
     data: { labels, datasets: series.map((s, k) => {
       const color = css(s.color || "--s1");
       return { label: s.label, hidden: off.has(s.label) || (s.label.startsWith("_") && off.has(series[k + 1]?.label)), data: numeric ? xy(s, labels, ends) : s.data, borderColor: s.width === 0 ? "transparent" : color, backgroundColor: s.fill ? (s.band ? veil(css(s.band), 0.17) : css("--band")) : s.area ? fade(color, 0.3, 0.02) : color,
-        borderWidth: s.width ?? 2.6, borderDash: s.dash || [], borderJoinStyle: "round", borderCapStyle: s.dash ? "butt" : "round", cubicInterpolationMode: numeric && !s.across ? "monotone" : "default", pointRadius: s.points || 0, pointBackgroundColor: color, pointBorderColor: s.points && !s.only ? css("--surface") : color, pointBorderWidth: s.points > 2 && !s.only ? 1.5 : 0,
-        pointHoverRadius: s.width === 0 ? 0 : 5.5, pointHoverBorderWidth: 2, pointHoverBorderColor: css("--surface"), pointHoverBackgroundColor: color, pointStyle: s.points ? s.shape || "circle" : s.fill ? "rectRounded" : "circle",
+        borderWidth: s.width ?? 2.6, borderDash: s.dash || [], borderJoinStyle: "round", borderCapStyle: s.dash ? "butt" : "round", cubicInterpolationMode: numeric && !s.across ? "monotone" : "default", pointRadius: s.sizes || s.points || 0, pointBackgroundColor: s.tones ? s.tones.map((t) => css(t)) : color, pointBorderColor: s.points && !s.only ? css("--page") : color, pointBorderWidth: s.points > 2 && !s.only ? 1.5 : 0,
+        pointHoverRadius: s.width === 0 ? 0 : 5.5, pointHoverBorderWidth: 2, pointHoverBorderColor: css("--page"), pointHoverBackgroundColor: color, pointStyle: s.points ? s.shape || "circle" : s.fill ? "rectRounded" : "circle",
         showLine: !s.only, clip: s.points || now || aim ? 9 : undefined, fill: s.fill || (s.area ? "start" : false), tension: 0, spanGaps: s.spanGaps ?? false, order: s.order ?? 0 };
     }) },
-    options: base({ xTitle: xTicks ? null : xTitle, yTitle, phases, now: now && (series[0].color || "--s1"), goal: aim, room, bare, crosshair: true, grace: bare ? "12%" : "6%", xType: numeric ? "linear" : "category", y,
+    options: { ...(quiet ? { events: [] } : {}), ...base({ xTitle: xTicks ? null : xTitle, yTitle, phases, zones, now: now && (series[0].color || "--s1"), goal: aim, room, bare, crosshair: true, grace: bare ? "12%" : "6%", xType: numeric ? "linear" : "category", y,
       x: numeric ? { min: ends[0], max: ends[1] } : {}, xTicks,
-      tooltip: { callbacks: { title: (i) => (i[0] ? (xLabel ? xLabel(numeric ? i[0].parsed.x : i[0].label) : i[0].label) : ""), label: (i) => ` ${i.dataset.label}: ${show(i.parsed.y)}${series[i.datasetIndex].fill ? ` to ${show(series[i.datasetIndex - 1].data[i.dataIndex])}` : ""}` } } }),
+      tooltip: { callbacks: { title: (i) => (i[0] ? (xLabel ? xLabel(numeric ? i[0].parsed.x : i[0].label) : i[0].label) : ""), label: (i) => ` ${i.dataset.label}: ${show(i.parsed.y)}${series[i.datasetIndex].fill ? ` to ${show(series[i.datasetIndex - 1].data[i.dataIndex])}` : ""}` } } }) },
   });
   render(canvas, make);
+  if (quiet) return;
   const shown = series.filter((s) => s.column || !s.label.startsWith("_"));
   twin(canvas, [xTitle || "Item", ...shown.map((s) => s.column || s.label)], () => labels.map((l, i) => [String(typeof l === "number" ? sig(l) : l), ...shown.map((s) => s.data[i] ?? null)]));
 }
@@ -168,7 +193,7 @@ export function bars(canvas, { labels, data, label, series = [{ label, data, col
     const room = (c) => Math.max(110, Math.min(260, c.width * 0.42)); // for the names, whatever the size of the chart at the moment
     const name = (t, c) => { const px = room(c), one = fitted(t, px), at = t.indexOf(", "); return one === t || at < 0 || c.height / labels.length < 31 ? one : [t.slice(0, at + 1), fitted(t.slice(at + 2), px)]; };
     const single = !diverging && series.length === 1;
-    const set = (l, d, c) => ({ label: l, hidden: off.has(l), data: d, backgroundColor: single ? fade(css(c), 1, 0.45, horizontal) : css(c), hoverBackgroundColor: css(c), borderRadius: 7, borderSkipped: "start", maxBarThickness: horizontal ? 20 : 36, categoryPercentage: 0.84, barPercentage: 0.88, grouped: false, pointStyle: "rectRounded" });
+    const set = (l, d, c) => ({ label: l, hidden: off.has(l), data: d, backgroundColor: single ? fade(css(c), 1, 0.45, horizontal) : css(c), hoverBackgroundColor: css(c), borderRadius: horizontal ? 99 : 5, borderSkipped: "start", maxBarThickness: horizontal ? 18 : 36, categoryPercentage: 0.84, barPercentage: 0.88, grouped: false, pointStyle: "rectRounded" });
     const sets = diverging ? [set(names[0], data.map((v) => (v >= 0 ? v : null)), "--pos"), set(names[1], data.map((v) => (v < 0 ? v : null)), "--neg")]
       : series.map((s) => ({ ...set(s.label, s.data, s.color), ...(series.length > 1 ? { grouped: true, maxBarThickness: 12, barPercentage: 0.8 } : {}) }));
     return { type: "bar", data: { labels, datasets: sets }, options: base({ horizontal, xTitle, yTitle,
@@ -181,14 +206,14 @@ export function bars(canvas, { labels, data, label, series = [{ label, data, col
 }
 
 /** Actual against predicted, with the line of perfect agreement. */
-export function scatter(canvas, { points, xTitle, yTitle, decimals }) {
+export function scatter(canvas, { points, xTitle, yTitle, decimals, color = "--s1" }) {
   const all = points.flatMap((p) => [p.x, p.y]), lo = Math.min(...all), hi = Math.max(...all);
   const raw = (hi - lo) / 5 || 1, tens = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find((n) => n * tens >= raw) * tens; // round tick distance
   const min = Math.floor(lo / step) * step, max = Math.ceil(hi / step) * step;
-  const off = legend(canvas, [{ label: "Batches", key: "dot" }, { label: "Perfect prediction", color: "--ink-2", key: "dash" }]);
+  const off = legend(canvas, [{ label: "Batches", key: "dot", color }, { label: "Perfect prediction", color: "--ink-2", key: "dash" }]);
   const make = () => ({
     type: "scatter",
-    data: { datasets: [{ label: "Batches", hidden: off.has("Batches"), data: points, backgroundColor: veil(css("--s1"), 0.78), borderColor: css("--surface"), borderWidth: 1.5, pointRadius: 5.5, pointHoverRadius: 8, pointHoverBackgroundColor: css("--s1"), pointHitRadius: 12, clip: 8 },
+    data: { datasets: [{ label: "Batches", hidden: off.has("Batches"), data: points, backgroundColor: veil(css(color), 0.82), borderColor: css("--page"), borderWidth: 1.5, pointRadius: 6.5, pointHoverRadius: 10, pointHoverBackgroundColor: css(color), pointHitRadius: 12, clip: 8 },
       { label: "Perfect prediction", hidden: off.has("Perfect prediction"), type: "line", data: [{ x: min, y: min }, { x: max, y: max }], borderColor: css("--ink-2"), borderWidth: 1.2, borderDash: [6, 5], pointRadius: 0, pointHitRadius: 0 }] },
     options: base({ xTitle, yTitle, xType: "linear", x: { min, max, grid: { color: css("--grid"), drawTicks: false } }, y: { min, max }, yTicks: { stepSize: step, callback: (v) => sig(v, 5) }, xTicks: { stepSize: step, callback: (v) => sig(v, 5) },
       tooltip: { filter: (i) => i.datasetIndex === 0, callbacks: { label: (i) => ` ${i.raw.name}: actual ${i.raw.x.toFixed(decimals)}, predicted ${i.raw.y.toFixed(decimals)}` } } }),

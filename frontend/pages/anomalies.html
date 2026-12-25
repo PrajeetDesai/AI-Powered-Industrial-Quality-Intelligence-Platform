@@ -3,44 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5b3df0">
+  <meta name="theme-color" content="#0c0b0e">
   <title>Anomaly Detection | Industrial AI</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/anybody/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages.css">
   <script src="/js/theme.js"></script>
   <script src="/vendor/chart.umd.js" defer></script>
-  <script type="module" src="/js/pages/anomalies.js"></script>
+  <script type="module" src="/js/pages/anomalies.js" blocking="render"></script>
 </head>
 <body data-page="anomalies">
 <main class="content">
-<div class="grid" id="stats" data-skeleton="stats"></div>
-<section class="card"><form class="filters" id="filters">
-  <label class="field grow">Batch<input id="search" type="search" placeholder="Batch ID"></label>
-  <label class="field">Severity<select id="severity"><option value="">All</option><option value="critical">Critical</option><option value="high">High</option><option value="warning">Warning</option></select></label>
-  <label class="field">Variable<select id="variable"></select></label><label class="field">Detected by<select id="method"></select></label><label class="field">Phase<select id="phase"></select></label>
-  <label class="field">State<select id="ack"><option value="false">Open</option><option value="true">Acknowledged</option><option value="">All</option></select></label>
-  <button type="reset"><i data-icon="rotate-ccw"></i>Clear</button><button type="button" id="detect"><i data-icon="refresh-cw"></i>Check all batches again</button></form></section>
-<div class="grid">
-  <section class="card span-12" data-icon="triangle-alert">
-    <header><div><h2>Anomalies</h2><p class="sub">Select a row to see the reading against its usual profile.</p></div></header>
-    <div id="list" data-skeleton="rows"></div>
-  </section>
-  <section class="card span-12" id="chart-card" data-icon="activity" hidden>
-    <header><div><h2 id="chart-title"></h2><p class="sub">The shaded band is the usual range at each moment of the phase, learned from completed batches.</p></div></header>
-    <div id="chart"></div><div id="why"></div>
-  </section>
-  <section class="card span-6" data-icon="chart-bar-big">
-    <header><div><h2>By variable</h2><p class="sub">Which readings stand out most often.</p></div></header>
-    <div id="by-variable" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-6" data-icon="scan-search">
-    <header><div><h2>By detection method</h2><p class="sub">Limits, process monitoring and Isolation Forest.</p></div></header>
-    <div id="by-method" data-skeleton="chart"></div>
-  </section>
-</div>
+<section class="scene tall furnace" data-photo="flame" style="--focus-at: 50% 50%">
+  <img class="photo" src="/photos/flame.jpg" alt="" fetchpriority="high">
+  <div class="voice"><h1>Anomaly Detection</h1><p class="say"></p><p class="aside" id="spread"></p></div>
+  <div class="ladder solid" id="stats" data-skeleton="stats" role="group" aria-label="Open anomalies by severity"></div>
+</section>
+<section class="bay screen">
+  <header class="lead"><h2>Where the heat builds up</h2><p>The open anomalies of each variable over time. Bright fields hold severe ones. Select a field to open its worst anomaly.</p><div class="swatches" aria-hidden="true"><i style="--c: #a42f5f"></i>Warning<i style="--c: #ef6c1f"></i>High<i style="--c: #f8e367"></i>Critical</div></header>
+  <div id="heat" data-skeleton="chart"></div>
+</section>
+<section class="bay plate side flip" id="chart-card" hidden>
+  <header class="lead"><h2 id="chart-title"></h2><div id="why"></div></header>
+  <div><div id="chart"></div><p class="hint after">The shaded band is the usual range at each moment of the phase, learned from completed batches.</p></div>
+</section>
+<section class="bay" id="log">
+  <header class="lead"><h2>All anomalies</h2><p>Select a row to see the reading against its usual profile.</p><button type="button" id="detect"><i data-icon="refresh-cw"></i>Check all batches again</button></header>
+  <form class="filters" id="filters">
+    <label class="field grow">Batch<input id="search" type="search" placeholder="Batch ID"></label>
+    <label class="field">Severity<select id="severity"><option value="">All</option><option value="critical">Critical</option><option value="high">High</option><option value="warning">Warning</option></select></label>
+    <label class="field">Variable<select id="variable"></select></label><label class="field">Detected by<select id="method"></select></label><label class="field">Phase<select id="phase"></select></label>
+    <label class="field">State<select id="ack"><option value="false">Open</option><option value="true">Acknowledged</option><option value="">All</option></select></label>
+    <button type="reset"><i data-icon="rotate-ccw"></i>Clear</button></form>
+  <div id="list" class="gap-top" data-skeleton="rows"></div>
+</section>
+<section class="bay shot counts">
+  <figure><img src="/photos/gauge.jpg" alt="" loading="lazy"><figcaption><h2>What stands out</h2><p>All anomalies found so far, open or acknowledged.</p></figcaption></figure>
+  <div><h3>By variable</h3><div id="by-variable" data-skeleton="chart"></div><h3>By detection method</h3><div id="by-method" data-skeleton="chart"></div></div>
+</section>
 </main>
 </body>
 </html>

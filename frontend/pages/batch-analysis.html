@@ -3,47 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5b3df0">
+  <meta name="theme-color" content="#0c0b0e">
   <title>Historical Batch Analysis | Industrial AI</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/anybody/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages.css">
   <script src="/js/theme.js"></script>
   <script src="/vendor/chart.umd.js" defer></script>
-  <script type="module" src="/js/pages/batch-analysis.js"></script>
+  <script type="module" src="/js/pages/batch-analysis.js" blocking="render"></script>
 </head>
 <body data-page="batch-analysis">
 <main class="content">
-<section class="card"><form class="filters" id="pick">
-  <label class="field grow">Batch<input id="batch" list="batches" autocomplete="off" placeholder="Type a batch ID"></label>
-  <label class="field grow">Compare with (optional)<input id="other" list="batches" autocomplete="off" placeholder="Another batch ID"></label>
-  <datalist id="batches"></datalist><label class="field">Sensor<select id="sensor"></select></label>
-  <button class="primary"><i data-icon="search"></i>Show</button></form></section>
-<section class="hero" id="summary"></section>
-<section class="cards" id="results" aria-label="Lab results"></section>
-<div class="grid">
-  <section class="card span-12" data-icon="activity">
-    <header><div><h2>Sensor curve</h2><p class="sub">Rolling values use only earlier readings.</p></div><label class="check hint"><input type="checkbox" id="cleaned"> Show cleaned values</label></header>
-    <div id="curve" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-6" data-icon="waves">
-    <header><div><h2>Variation</h2><p class="sub">Rolling standard deviation.</p></div></header>
-    <div id="std" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-6" data-icon="trending-up">
-    <header><div><h2>Rate of change</h2><p class="sub">Change per hour between readings.</p></div></header>
-    <div id="rate" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-12" data-icon="timer">
-    <header><div><h2>Production phases</h2><p class="sub">Sensor columns show the phase average. Point at a value for its minimum, maximum and standard deviation.</p></div></header>
-    <div id="phases" data-skeleton="rows"></div>
-  </section>
-  <section class="card span-12" data-icon="target">
-    <header><div><h2>Prediction by phase</h2><p class="sub">What the models predict from the readings available at the end of each phase.</p></div></header>
-    <div id="byphase" data-skeleton="rows"></div>
-  </section>
+<section class="scene tall cellar" data-photo="archive">
+  <img class="photo" src="/photos/archive.jpg" alt="" fetchpriority="high">
+  <div class="voice"><h1>Historical Batch Analysis</h1><p class="say"></p></div>
+  <form class="seek solid" id="pick">
+    <label class="field">Batch<input id="batch" list="batches" autocomplete="off" placeholder="Type a batch ID"></label>
+    <label class="field">Compare with (optional)<input id="other" list="batches" autocomplete="off" placeholder="Another batch ID"></label>
+    <datalist id="batches"></datalist><button class="primary"><i data-icon="search"></i>Show</button></form>
+  <div class="core solid" id="core" hidden><p>Every stripe is one batch, from the oldest to the newest. Click a stripe to open it.</p><div class="scale-key" aria-hidden="true">Calm<i></i>Outside a limit</div><div id="stripes"></div></div>
+</section>
+<section class="bay side" id="summary"></section>
+<div id="rest" hidden>
+<section class="bay screen">
+  <header class="lead"><h2>Sensor curve</h2><p>Rolling values use only earlier readings.</p><label class="check"><input type="checkbox" id="cleaned"> Show cleaned values</label></header>
+  <select id="sensor" aria-label="Sensor"></select>
+  <div id="curve" data-skeleton="chart"></div>
+  <div class="twins"><div><h3>Variation</h3><p class="hint">Rolling standard deviation.</p><div id="std" data-skeleton="chart"></div></div><div><h3>Rate of change</h3><p class="hint">Change per hour between readings.</p><div id="rate" data-skeleton="chart"></div></div></div>
+</section>
+<section class="bay">
+  <header class="lead"><h2>Production phases</h2><p>Sensor columns show the phase average. Point at a value for its minimum, maximum and standard deviation.</p></header>
+  <div id="phases" data-skeleton="rows"></div>
+</section>
+<section class="bay plate">
+  <header class="lead"><h2>How the forecast closed in</h2><p>What the models predict from the readings available at the end of each phase.</p></header>
+  <div id="byphase" data-skeleton="rows"></div>
+</section>
 </div>
 </main>
 </body>

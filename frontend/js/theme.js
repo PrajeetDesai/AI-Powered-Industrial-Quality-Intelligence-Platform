@@ -1,11 +1,20 @@
-// First script of every page. It runs before the first paint, so the page never flashes in the wrong theme or jumps when the menu is folded.
+// First script of every page. It runs before the first paint, so the page never flashes in the wrong theme.
 (() => {
-  const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } }; // storage blocked: use the defaults
-  const root = document.documentElement, narrow = matchMedia("(max-width: 1280px)");
-  const rail = () => { root.dataset.rail = narrow.matches ? saved("qs-rail-narrow") || "mini" : saved("qs-rail") || "full"; }; // tablets and small windows start with the folded menu
-  root.dataset.theme = saved("qs-look") || "light";
-  rail();
-  narrow.addEventListener("change", rail);
+  const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } }; // storage blocked: use the default
+  document.documentElement.dataset.theme = saved("qs-look") || "dark";
+  // Motion: "full", "gentle" (nothing large moves) or "off". Without a choice the system decides. Windows servers ask every browser for less motion, so the page offers to turn it on.
+  const motion = document.documentElement.dataset.motion = saved("qs-motion") || (matchMedia("(prefers-reduced-motion: reduce)").matches ? "gentle" : "full");
+  // From page to page the picture moves along the process line: to the right for a later station, to the left for an earlier one.
+  const order = ["index", "batch-monitoring", "live-prediction", "batch-analysis", "actual-vs-predicted", "anomalies", "feature-importance", "model-performance", "reports", "data-management", "settings"];
+  const place = (url) => Math.max(0, order.indexOf(new URL(url).pathname.replace(/^\/pages\/|\.html$/g, "")));
+  addEventListener("pagereveal", (e) => {
+    const from = window.navigation?.activation?.from?.url;
+    if (!e.viewTransition) return;
+    if (motion === "off") e.viewTransition.skipTransition();
+    else e.viewTransition.types.add(motion === "gentle" ? "fade" : from && place(from) > place(location.href) ? "back" : "forward");
+  });
+  // The browser drops the animation when a page takes long to open or changes twice in a row. The page itself is fine then, so nothing is reported.
+  addEventListener("unhandledrejection", (e) => { if (e.reason instanceof DOMException && /transition/i.test(e.reason.message)) { e.preventDefault(); e.stopImmediatePropagation(); } });
 })();
 
 // Without one of its scripts or styles a page would stay half empty, for example when the server is just starting.

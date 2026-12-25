@@ -3,39 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5b3df0">
+  <meta name="theme-color" content="#0c0b0e">
   <title>Feature Importance | Industrial AI</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/anybody/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages.css">
   <script src="/js/theme.js"></script>
   <script src="/vendor/chart.umd.js" defer></script>
-  <script type="module" src="/js/pages/feature-importance.js"></script>
+  <script type="module" src="/js/pages/feature-importance.js" blocking="render"></script>
 </head>
 <body data-page="feature-importance">
 <main class="content">
-<section class="card"><div class="filters"><label class="field">Quality parameter<select id="target"></select></label><p class="hint grow" id="model"></p></div></section>
-<div class="grid">
-  <section class="card span-7 pair" data-icon="chart-bar-big">
-    <header><div><h2>Most important features</h2><p class="sub">Average effect on the prediction (mean absolute SHAP value) in units of the parameter.</p></div></header>
-    <div id="features" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-5 pair" data-icon="cpu">
-    <header><div><h2>Importance by sensor</h2><p class="sub">All features of a sensor added up.</p></div></header>
-    <div id="by-sensor" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-12" data-icon="sliders-horizontal">
-    <header><div><h2>Which sensors matter for which parameter</h2><p class="sub">Share of the total importance.</p></div></header>
-    <div id="across" data-skeleton="rows"></div>
-  </section>
-  <section class="card span-12" data-icon="sparkles">
-    <header><div><h2>Why did one batch get its prediction?</h2><p class="sub">Red raises the predicted value, blue lowers it, compared with an average batch.</p></div></header>
-    <form class="filters" id="pick"><label class="field grow">Batch<input id="batch" list="batches" autocomplete="off" required placeholder="Type a batch ID"></label><datalist id="batches"></datalist><label class="field">Readings up to<select id="phase"></select></label><button class="primary"><i data-icon="wand-sparkles"></i>Explain</button></form>
-    <div id="explain" data-skeleton="chart"></div>
-  </section>
-</div>
+<section class="scene tall flows" data-photo="pipes" style="--focus-at: 50% 50%">
+  <img class="photo" src="/photos/pipes.jpg" alt="" fetchpriority="high">
+  <div class="voice"><h1>Feature Importance</h1><p class="say"></p><p class="aside">Every stream is the share of one sensor in the forecast of one parameter. The wider it is, the more it counts.</p></div>
+  <div class="solid" id="across" data-skeleton="chart"></div>
+</section>
+<section class="bay side">
+  <header class="lead"><h2>Most important features</h2><p>Average effect on the prediction (mean absolute SHAP value) in units of the parameter.</p><select id="target" aria-label="Quality parameter"></select><p class="hint gap-small" id="model"></p></header>
+  <div id="features" data-skeleton="chart"></div>
+</section>
+<section class="bay side flip plate">
+  <header class="lead"><h2>Importance by sensor</h2><p>All features of a sensor added up.</p></header>
+  <div id="by-sensor" data-skeleton="chart"></div>
+</section>
+<section class="bay screen">
+  <header class="lead"><h2>Why did one batch get its prediction?</h2><p>The way from an average batch to this one. Red raises the predicted value, blue lowers it.</p></header>
+  <form class="sentence" id="pick"><label for="batch">Explain batch</label><input id="batch" list="batches" autocomplete="off" required placeholder="batch ID"><datalist id="batches"></datalist><label for="phase">with the readings up to</label><select id="phase"></select><button class="primary"><i data-icon="wand-sparkles"></i>Explain</button></form>
+  <div id="explain" class="gap-top" data-skeleton="chart"></div>
+</section>
 </main>
 </body>
 </html>

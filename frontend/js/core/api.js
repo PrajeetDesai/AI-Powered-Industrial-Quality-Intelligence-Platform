@@ -57,3 +57,10 @@ export function api(path, { method = "GET", body, query } = {}) {
 
 export const fileUrl = (path, query) => url(path, query).href;
 export const batchPath = (id, sub = "") => `/api/batches/${encodeURIComponent(id)}${sub}`;
+
+/** How many open anomalies are critical, high and warnings. The summary counts acknowledged ones by severity too, so with any of those the open ones are counted apart. */
+export async function openLevels({ open, by_severity: all }) {
+  if (all.critical + all.high + all.warning === open) return all;
+  const [critical, high] = await Promise.all(["critical", "high"].map(async (severity) => (await api("/api/anomalies", { query: { acknowledged: false, severity, page_size: 1 } })).total));
+  return { critical, high, warning: Math.max(0, open - critical - high) };
+}

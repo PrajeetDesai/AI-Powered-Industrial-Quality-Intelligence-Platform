@@ -3,42 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5b3df0">
+  <meta name="theme-color" content="#0c0b0e">
   <title>Executive Dashboard | Industrial AI</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/anybody/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages.css">
   <script src="/js/theme.js"></script>
   <script src="/vendor/chart.umd.js" defer></script>
-  <script type="module" src="/js/pages/index.js"></script>
+  <script type="module" src="/js/pages/index.js" blocking="render"></script>
 </head>
 <body data-page="index">
 <main class="content">
-<div class="grid" id="stats" data-skeleton="stats"></div>
-<div class="grid">
-  <section class="card span-8 pair" data-icon="chart-spline">
-    <header><div><h2>Quality trend</h2><p class="sub">Recent lab results against the specification limits.</p></div><label class="pick">Parameter <select id="target"></select></label></header>
-    <div id="trend" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-4 pair" data-icon="list-checks">
-    <header><div><h2>In-spec rate</h2><p class="sub">Share of the last 30 batches within limits.</p></div></header>
-    <div id="inspec" data-skeleton="rows"></div>
-  </section>
-  <section class="card span-8" data-icon="activity">
-    <header><div><h2>Running batches</h2><p class="sub">Predicted final values and where they lie within their limits.</p></div><a class="more" href="/pages/live-prediction.html">Open live view <i data-icon="arrow-right"></i></a></header>
-    <div id="running" data-skeleton="rows"></div>
-  </section>
-  <section class="card span-4" data-icon="triangle-alert">
-    <header><div><h2>Latest anomaly alerts</h2></div><a class="more" href="/pages/anomalies.html">All anomalies <i data-icon="arrow-right"></i></a></header>
-    <div class="list" id="alerts" data-skeleton="rows"></div>
-  </section>
-  <section class="card span-12" data-icon="brain-circuit">
-    <header><div><h2>Models in use</h2><p class="sub">Errors are measured on the newest batches, which were kept out of training.</p></div><a class="more" href="/pages/model-performance.html">Compare models <i data-icon="arrow-right"></i></a></header>
-    <div class="cards" id="models" data-skeleton="rows"></div>
-  </section>
-</div>
+<section class="scene tall plant" data-photo="refinery" style="--focus-at: 50% 30%">
+  <img class="photo" src="/photos/refinery.jpg" alt="" fetchpriority="high">
+  <div class="voice"><h1>Executive Dashboard</h1><p class="say"></p></div>
+  <div class="pins" id="stats"></div>
+</section>
+<section class="bay">
+  <header class="lead"><h2>On the line now</h2><p>Every running batch as a pipe. The melt has reached the present moment; the values at the end are what the models expect.</p><a class="more" href="/pages/live-prediction.html">Open live view <i data-icon="arrow-right"></i></a></header>
+  <div class="lanes" id="running" data-skeleton="rows"></div>
+</section>
+<section class="bay side screen">
+  <header class="lead"><h2>Quality trend</h2><p>Lab results of the latest batches. The hatched zones lie outside the limits.</p><select id="target" aria-label="Quality parameter"></select>
+    <div class="rates" id="inspec" data-skeleton="rows"></div></header>
+  <div id="trend" data-skeleton="chart"></div>
+</section>
+<section class="bay shot">
+  <figure><img src="/photos/sparks.jpg" alt="" loading="lazy"><figcaption><h2>Latest anomaly alerts</h2><a class="more" href="/pages/anomalies.html">All anomalies <i data-icon="arrow-right"></i></a></figcaption></figure>
+  <div class="list" id="alerts" data-skeleton="rows"></div>
+</section>
+<section class="bay plate">
+  <header class="lead"><h2>How far to trust the forecast</h2><p>R² of the models in use. Each figure is filled up to its value: a full one would be a perfect model. Measured on the newest batches, which were kept out of training.</p><a class="more" href="/pages/model-performance.html">Compare models <i data-icon="arrow-right"></i></a></header>
+  <div class="trust" id="models" data-skeleton="rows"></div>
+</section>
 </main>
 </body>
 </html>

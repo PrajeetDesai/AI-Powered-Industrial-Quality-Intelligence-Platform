@@ -4,16 +4,13 @@ Industrial AI predicts the final quality of a production batch while the batch i
 
 It is read-only towards the plant. Data comes in; no command ever goes out to a PLC, DCS or machine.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/live-prediction-dark.jpg">
-  <img src="docs/screenshots/live-prediction.jpg" alt="Live Quality Prediction: a running batch at 83 percent, with the expected final pH, specific gravity and moisture, the likely range of each and how the forecast developed">
-</picture>
+<img src="docs/screenshots/live-prediction.jpg" alt="Live Quality Prediction: a glass vessel filled to 83 percent, next to the expected final pH, specific gravity and moisture of the running batch with their likely ranges">
 
 *Live prediction: the expected final quality of a running batch, with the likely range and the specification limits.*
 
 > **Tested with synthetic data only.** The platform has not been connected to a real plant, and nothing here says how accurate it will be for your product. That can only be measured with your own batches, on the *Model Performance* page. All pictures in this file show demo data.
 
-**Contents:** [Quick start](#quick-start) · [The pages](#the-pages) · [Features](#features) · [How it works](#how-it-works) · [Technology stack](#technology-stack) · [Project structure](#project-structure) · [Installation](#installation) · [Running](#running) · [Configuration](#configuration) · [Dataset formats](#dataset-formats) · [Uploading data](#uploading-data) · [Live sensor data](#live-sensor-data) · [Training models](#training-models) · [Predictions](#predictions) · [Anomaly detection](#anomaly-detection) · [Explanations](#explanations) · [Reports](#reports) · [Tests](#tests) · [Connecting a real plant](#connecting-a-real-plant)
+**Contents:** [Quick start](#quick-start) · [The pages](#the-pages) · [Features](#features) · [How it works](#how-it-works) · [Technology stack](#technology-stack) · [Project structure](#project-structure) · [Installation](#installation) · [Running](#running) · [Configuration](#configuration) · [Dataset formats](#dataset-formats) · [Uploading data](#uploading-data) · [Live sensor data](#live-sensor-data) · [Training models](#training-models) · [Predictions](#predictions) · [Anomaly detection](#anomaly-detection) · [Explanations](#explanations) · [Reports](#reports) · [Tests](#tests) · [Connecting a real plant](#connecting-a-real-plant) · [Credits](#credits)
 
 ## Quick start
 
@@ -35,32 +32,36 @@ On Windows:
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/dashboard.jpg" alt="Four key figures, the pH of recent batches against its limits and the share of batches in spec"><br><b>Dashboard</b> (Executive Dashboard): Quality, risk and models at a glance</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/batch-monitoring.jpg" alt="Three running batches with progress and forecast, above a table of all batches"><br><b>Batch monitoring</b>: Every batch from its first reading to the lab result</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/dashboard.jpg" alt="A refinery at dusk with four figures pinned to it: right first time, open anomalies, batches at risk and batches running"><br><b>Dashboard</b> (Executive Dashboard): Quality, risk and models at a glance</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/batch-monitoring.jpg" alt="Running batches as glass tanks in front of copper kettles, each filled to its progress"><br><b>Batch monitoring</b>: Every batch from its first reading to the lab result</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/batch-history.jpg" alt="A finished batch with its phases, lab results and temperature curve"><br><b>Batch history</b> (Historical Batch Analysis): Sensor curves, phases and predictions of one batch</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/actual-vs-predicted.jpg" alt="Error figures and two charts that compare predicted and measured pH"><br><b>Actual vs predicted</b>: How close the predictions came to the lab results</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/batch-history.jpg" alt="Barrels in a warehouse, below them one stripe of heat colour for every batch"><br><b>Batch history</b> (Historical Batch Analysis): Sensor curves, phases and predictions of one batch</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/actual-vs-predicted.jpg" alt="Laboratory flasks above the average error, RMSE, R² and interval coverage of the pH predictions"><br><b>Actual vs predicted</b>: How close the predictions came to the lab results</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/anomalies.jpg" alt="The temperature of a batch leaves its usual range during the reaction phase"><br><b>Anomalies</b> (Anomaly Detection): Unusual readings, trends and process deviations</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/feature-importance.jpg" alt="Bars showing which features raised and which lowered the prediction of one batch"><br><b>Feature importance</b>: What drives the predictions</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/anomalies.jpg" alt="A turbine blade in a flame next to the number of critical, high and warning anomalies"><br><b>Anomalies</b> (Anomaly Detection): Unusual readings, trends and process deviations</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/feature-importance.jpg" alt="Coloured streams run from the sensors to final pH, specific gravity and moisture; the wider, the more important"><br><b>Feature importance</b>: What drives the predictions</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/models.jpg" alt="Five algorithms compared by their training, validation and holdout errors"><br><b>Models</b> (Model Performance): Training, comparing and choosing models</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/reports.jpg" alt="Choice of report and format, above the list of created reports"><br><b>Reports</b>: PDF, Excel, CSV and web page reports to download</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/models.jpg" alt="The fan of a wind tunnel behind three figures, filled up to the R² of the model in use"><br><b>Models</b> (Model Performance): Training, comparing and choosing models</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/reports.jpg" alt="A printing press behind the choice of report and format"><br><b>Reports</b>: PDF, Excel, CSV and web page reports to download</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/data-upload.jpg" alt="File upload in three steps, import history and data versions"><br><b>Data upload</b> (Data Upload and Management): Import, sensor connection, data versions, demo data</td>
-    <td width="50%" valign="top"><img src="docs/screenshots/settings.jpg" alt="Forms for the appearance, live updates and quality parameters"><br><b>Settings</b>: Parameters, limits, sensors, phases, appearance</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/data-upload.jpg" alt="The open door of a vacuum chamber with a round field for a CSV or Excel file"><br><b>Data upload</b> (Data Upload and Management): Import, sensor connection, data versions, demo data</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/settings.jpg" alt="Tables and fields for quality parameters, limits and sensors, with a list of the sections at the side"><br><b>Settings</b>: Parameters, limits, sensors, phases, appearance, motion</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/dark-theme.jpg" alt="The dashboard in the dark theme"><br><b>Dark theme</b>: Every page has a light and a dark version</td>
+    <td width="50%" valign="top"><img src="docs/screenshots/themes.jpg" alt="The phases of a batch as photographs and its forecast curve, once in the light and once in the dark theme"><br><b>Light and dark</b>: Photographs stay dark, the working surfaces follow the theme</td>
     <td width="50%" valign="top"><img src="docs/screenshots/phone.jpg" alt="Dashboard, live prediction and menu on a phone"><br><b>Phone</b>: The same pages on small screens</td>
   </tr>
 </table>
 
-The pages open in the light theme. The button at the top right switches to the dark one, and the browser remembers the choice.
+Every page opens with a photograph and one sentence that says how things stand. The line at the bottom leads to all eleven pages, *Menu* shows them in large type. The button at the top right switches between the dark and the light theme, and the browser remembers the choice.
+
+The photographs are symbols. None of them shows the plant whose data is on the page, and the heat colours are drawn from their brightness, not measured.
+
+**Motion** can be set to full, calm or none under *Settings*. When the system asks for less motion, as the Windows Server used for the tests does, the pages start calm and offer *Turn on animations* at the top right.
 
 ## Features
 
@@ -72,7 +73,7 @@ The pages open in the light theme. The button at the top right switches to the d
 | Models | Ridge regression, random forest, XGBoost, CatBoost and an LSTM, compared for each quality parameter. The best validated one is used. |
 | Anomaly detection | Statistical process monitoring and Isolation Forest, with severity, usual range and an explanation for every event. |
 | Explanations | SHAP values: overall, per quality parameter and per batch, with positive and negative contributions. |
-| Dashboard | Eleven pages with live refresh, pop-up notifications, batch search and filters, light and dark theme, a menu that folds, and layouts for desktop, tablet and phone. Every chart has its values as a table. |
+| Interface | Eleven pages, each with its own photograph and layout: live refresh, pop-up notifications, batch search and filters, dark and light theme, three levels of motion, and layouts for desktop, tablet and phone. Every chart has its values as a table. |
 | Reports | PDF, Excel, CSV or web page: batch report, quality summary, anomaly log, model performance. |
 | History | Every version of the training data and of the models is recorded, with a fingerprint of the data each model was trained on. |
 
@@ -99,7 +100,7 @@ A new reading is checked, stored, used for a new prediction and compared with th
 
 | Part | Used |
 |---|---|
-| Frontend | HTML5, CSS3, browser JavaScript, Chart.js, Plus Jakarta Sans font, Lucide icons (all stored in the project) |
+| Frontend | HTML5, CSS3, browser JavaScript, Chart.js, Anybody and Archivo fonts, Lucide icons, photographs under free licences (all stored in the project) |
 | Backend | Python 3.12, FastAPI, Uvicorn |
 | Data | pandas, NumPy, SQLite through SQLAlchemy |
 | Machine learning | scikit-learn, XGBoost, CatBoost, TensorFlow/Keras (LSTM), SHAP |
@@ -133,10 +134,11 @@ backend/
   demo/                 synthetic batches and the simulated feed
 frontend/
   index.html, pages/    the eleven pages
-  css/                  theme (colours, font), layout (frame, menu, grid), components
-  js/core/              API calls, page frame, charts, forecast cards, icons, shared parts
+  css/                  theme (colours, fonts), layout (frame, photo scene, menu), components, pages
+  js/core/              API calls, page frame, photo scene, charts, drawn vessel, icons, shared parts
   js/pages/             one script per page
-  vendor/               Chart.js, Plus Jakarta Sans font, licences
+  photos/               photographs with their heat pictures, authors in CREDITS.md
+  vendor/               Chart.js, fonts, licences
 tests/                  automated tests
 docs/screenshots/       the pictures in this file
 data/                   created on first start: database, uploads, models, reports, logs
@@ -393,3 +395,10 @@ These steps are open, because they depend on the site:
 3. **History.** Finished batches with lab results: 30 at least, a few hundred for dependable models.
 4. **Validation.** A comparison of predictions and lab results on new batches, before anyone relies on them.
 5. **Operation.** Access keys, HTTPS, a Windows service or scheduled task that starts `run.py`, and a backup of the `data` folder.
+
+## Credits
+
+- **Photographs:** symbol pictures under free licences. [Authors, licences and sources](frontend/photos/CREDITS.md)
+- **Fonts:** Anybody and Archivo, SIL Open Font License 1.1
+- **Icons:** Lucide, ISC License
+- **Charts:** Chart.js, MIT License

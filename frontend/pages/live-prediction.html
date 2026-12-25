@@ -3,45 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5b3df0">
+  <meta name="theme-color" content="#0c0b0e">
   <title>Live Quality Prediction | Industrial AI</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/anybody/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages.css">
   <script src="/js/theme.js"></script>
   <script src="/vendor/chart.umd.js" defer></script>
-  <script type="module" src="/js/pages/live-prediction.js"></script>
+  <script type="module" src="/js/pages/live-prediction.js" blocking="render"></script>
 </head>
 <body data-page="live-prediction">
 <main class="content">
-<section class="hero">
-  <div data-running><label class="hero-pick"><span class="sr">Running batch</span><select id="batch"></select></label><p id="product"></p></div>
-  <div id="progress"></div>
-  <div class="feed" id="sim" hidden></div>
-  <dl class="facts" id="facts" data-running></dl>
+<section class="scene tall reactor" data-photo="reaction" style="--focus-at: 50% 50%">
+  <img class="photo" src="/photos/reaction.jpg" alt="" fetchpriority="high">
+  <div class="voice"><h1>Live Quality Prediction</h1><p class="say"></p>
+    <div class="aside" id="none" hidden><p>A batch appears here as soon as its first sensor reading arrives.</p><a class="btn" href="/pages/data-management.html">Connect a sensor feed</a></div>
+    <div class="pilot solid" data-running><label class="field">Running batch<select id="batch"></select></label><p class="hint" id="product"></p></div>
+    <div class="feed solid" id="sim" hidden></div>
+  </div>
+  <figure class="vessel" data-running><canvas id="vessel" role="img" aria-label="The vessel of the batch"></canvas><figcaption id="reading"></figcaption></figure>
+  <div class="probes" id="quality" data-skeleton="rows" role="group" aria-label="Predicted final quality"></div>
 </section>
-<section class="forecasts" id="quality" data-skeleton="forecasts" aria-label="Predicted final quality"></section>
-<div class="grid" data-running>
-  <section class="card span-8 pair" data-icon="chart-spline">
-    <header><div><h2>How the forecast developed</h2><p class="sub">Calculated with the current models from the readings available at each point.</p></div><label class="pick">Parameter <select id="target"></select></label></header>
-    <dl class="facts" id="details"></dl>
-    <div id="history" data-skeleton="chart"></div>
-  </section>
-  <section class="card span-4 pair column" data-icon="history">
-    <header><div><h2>Prediction history</h2><p class="sub">Every stored prediction, newest first, with the time of the last reading it used.</p></div></header>
-    <div id="log" data-skeleton="rows"></div>
-  </section>
-</div>
-<header class="section" data-running><h2>Live sensor trends</h2><p class="sub">Readings since the start of the batch, with the change since the previous one.</p></header>
-<div class="sensors" id="sensors" data-skeleton="rows" data-running></div>
-<section class="card" data-icon="scan-search" data-running>
-  <header><div><h2>Predict from part of the batch</h2><p class="sub">Shows what the models would have said at an earlier point. The result is added to the prediction history.</p></div></header>
-  <form class="filters" id="partial">
-    <label class="field">Use readings<select id="cut"></select></label>
-    <button class="primary"><i data-icon="wand-sparkles"></i>Predict</button>
-  </form><div id="partial-out"></div>
+<section class="film" id="progress" data-running aria-label="Production phases"></section>
+<section class="bay side" data-running>
+  <header class="lead"><h2>How the forecast developed</h2><p>Calculated with the current models from the readings available at each point.</p><select id="target" aria-label="Quality parameter"></select><dl class="facts" id="details"></dl></header>
+  <div><div id="history" data-skeleton="chart"></div><dl class="facts wide" id="facts"></dl></div>
+</section>
+<section class="bay screen" data-running>
+  <header class="lead"><h2>Live sensor trends</h2><p>All sensors since the start of the batch on one time scale. Move over the curves to read every sensor at the same moment.</p><p class="hint" id="signal"></p></header>
+  <div class="recorder" id="sensors" data-skeleton="rows"></div>
+</section>
+<section class="bay lately" data-running>
+  <div><h2>Prediction history</h2><p class="hint">Every stored prediction, newest first, with the time of the last reading it used.</p><div id="log" data-skeleton="rows"></div></div>
+  <div class="what-if"><img src="/photos/glow-s.jpg" alt="" loading="lazy"><h2>Predict from part of the batch</h2><p class="hint">Shows what the models would have said at an earlier point. The result is added to the prediction history.</p>
+    <form class="sentence" id="partial"><span>Use the readings</span><select id="cut" aria-label="Use readings"></select><button class="primary"><i data-icon="wand-sparkles"></i>Predict</button></form><div id="partial-out"></div></div>
 </section>
 </main>
 </body>

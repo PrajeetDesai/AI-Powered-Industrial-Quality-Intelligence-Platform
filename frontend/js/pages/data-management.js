@@ -1,7 +1,8 @@
 import { api, API_BASE, fileUrl } from "../core/api.js";
 import { icon } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
-import { $, act, ask, count, dt, fill, h, load, notice, options, plain, sure, table, tag, tile, toast } from "../core/ui.js";
+import { say } from "../core/scene.js";
+import { $, act, ask, count, dt, fill, h, load, notice, options, plain, sure, table, tag, toast } from "../core/ui.js";
 
 const settings = await initPage(), cfg = settings?.config;
 const map = $("#mapping"), outcome = $("#outcome"), drop = $("#drop"), file = $("#file");
@@ -36,7 +37,7 @@ function mapping(d) {
   hint();
   step(1);
   map.hidden = false; outcome.hidden = true;
-  fill(map, h("header", {}, tile("file-spreadsheet"), h("div", {}, h("h2", {}, `Match the columns of ${d.filename}`), h("p", { class: "sub" }, `${count(d.preview.rows, "row")}. Recognised columns are filled in; check them before importing.`))), d.duplicate_of && notice("warning", `The same file was already imported on ${dt(d.duplicate_of.processed_at)}. Readings that exist are skipped.`),
+  fill(map, h("header", { class: "lead" }, h("h2", { class: "long" }, `Match the columns of ${d.filename}`), h("p", {}, `${count(d.preview.rows, "row")}. Recognised columns are filled in; check them before importing.`)), d.duplicate_of && notice("warning", `The same file was already imported on ${dt(d.duplicate_of.processed_at)}. Readings that exist are skipped.`),
     d.preview.sheets.length > 1 && notice("warning", `This workbook has ${d.preview.sheets.length} sheets. Only the first one, "${d.preview.sheets[0]}", is read. Upload the others as files of their own.`), form,
     h("details", { class: "data", open: true }, h("summary", {}, "First rows of the file"), table(d.columns.map((c) => ({ label: c, value: (r) => r[c] })), d.preview.sample, { stack: false })));
   map.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -46,7 +47,7 @@ function result(r) {
   const s = r.summary, issues = Object.entries(s.issue_counts).filter(([, n]) => n), failed = r.status === "failed";
   step(2);
   outcome.hidden = false;
-  fill(outcome, h("header", {}, tile(failed ? "circle-x" : "circle-check", failed ? "t-critical" : "t-good"), h("div", {}, h("h2", {}, `Import of ${r.filename}`)), tag(r.status)),
+  fill(outcome, h("header", { class: "lead" }, h("h2", { class: "long" }, `Import of ${r.filename}`), h("div", {}, tag(r.status))),
     notice(failed ? "critical" : s.rows_rejected ? "warning" : "good", failed ? "No row could be imported. See the reasons below and check the column mapping." : s.batches_changed === 0 ? "Nothing new: everything in this file was already stored. To replace stored readings, delete the upload together with its batches first." : `${count(s.rows_accepted, "row")} of ${s.rows_total.toLocaleString("en-US")} imported: ${count(s.batches_created, "new batch", "new batches")}, ${count(s.readings_added, "reading")}, ${count(s.measurements, "lab result")}.${s.batches_recognised ? ` ${count(s.batches_recognised, "batch was", "batches were")} recognised without a batch ID.` : ""}`),
     settings.demo_mode && !failed && h("div", { class: "row after" }, "Your data is stored as production data, but the pages currently show demo data.", h("button", { class: "small primary", onclick: (e) => act(e.target, async () => { await api("/api/settings/view", { method: "PUT", body: { demo_mode: false } }); location.href = "/"; }) }, "Show production data")),
     issues.length ? [h("h3", {}, "What the validation found"), h("div", { class: "row tight" }, issues.map(([k, n]) => plain(`${k}: ${n}`)))] : null,
@@ -84,7 +85,7 @@ async function remove(button, d) {
 function feed() {
   const values = Object.fromEntries(Object.entries(cfg.sensors).slice(0, 3).map(([k, s]) => [k, Number(((s.min + s.max) / 3).toFixed(1))]));
   const body = JSON.stringify({ readings: [{ batch_id: "B-1001", line: "Reactor 1", timestamp: "2026-01-15T08:30:00", phase: cfg.phases[0].name, values }] }, null, 2);
-  return h("div", { class: "beside" }, h("div", {}, h("div", { class: "row tight" }, plain("POST"), h("code", {}, `${API_BASE}/api/sensors/readings`)),
+  return h("div", { class: "beside" }, h("div", {}, h("p", { class: "address" }, h("b", {}, "POST"), h("code", {}, `${API_BASE}/api/sensors/readings`)),
     h("p", { class: "hint after" }, `Sensor names: ${Object.keys(cfg.sensors).join(", ")}. Without a batch_id, the platform recognises the batches of each line. ${settings.protected ? "Send the access key in the X-API-Key header. " : ""}`, h("a", { href: `${API_BASE}/docs`, target: "_blank", rel: "noopener" }, "Full API documentation")),
     h("p", { class: "hint after" }, "No plant connection at hand? ", h("code", {}, "python simulate.py"), " sends synthetic readings to this address. They are stored as demo data.")), h("pre", { class: "code" }, body));
 }
@@ -93,14 +94,14 @@ async function demo() {
   const show = (text, on) => h("button", { onclick: (e) => act(e.target, async () => { await api("/api/settings/view", { method: "PUT", body: { demo_mode: on } }); location.href = "/"; }) }, icon("arrow-right"), text); // only offered while the other kind of data exists
   const d = await api("/api/demo/status"), wait = h("p", { class: "hint after", role: "status" });
   const make = async () => { wait.textContent = "Generating, about 20 seconds."; try { await api("/api/demo/load", { method: "POST", body: {} }); location.href = "/pages/model-performance.html"; } finally { wait.textContent = ""; } };
-  return [h("p", { class: "lead" }, d.loaded ? `${d.batches} synthetic batches are loaded.` : "Explore every page without your own data. No account or API key is needed."), h("p", { class: "hint" }, "Demo batches are generated by a formula and kept apart from production data. A model trained on demo data never scores a production batch."),
+  return [h("p", { class: "story" }, d.loaded ? `${d.batches} synthetic batches are loaded.` : "Explore every page without your own data. No account or API key is needed."), h("p", { class: "hint" }, "Demo batches are generated by a formula and kept apart from production data. A model trained on demo data never scores a production batch."),
     h("div", { class: "row after" }, h("button", { class: "primary", onclick: (e) => (d.loaded ? sure(e.target, ["Load new demo data?", "The current demo data and demo models are replaced with new ones.", "Replace"], make) : act(e.target, make)) }, icon("wand-sparkles"), d.loaded ? "Reload demo data" : "Load demo data"),
       d.loaded && h("button", { class: "danger", onclick: (e) => sure(e.target, ["Remove the demo data?", "All demo batches, demo models and demo reports are deleted. Production data is not touched.", "Remove"], async () => { await api("/api/demo", { method: "DELETE" }); location.reload(); }) }, icon("trash-2"), "Remove demo data"),
       settings.demo_mode ? settings.batches.production > 0 && show("Show production data", false) : d.loaded && show("Show demo data", true)), wait];
 }
 
-file.addEventListener("change", () => { const f = file.files[0]; $("#file-name").textContent = f ? f.name : "Drop a CSV or Excel file here, or click to choose one"; $("#file-note").textContent = f ? `${size(f.size)}, ready to upload` : ".csv, .xlsx, .xlsm or .xls"; drop.classList.toggle("ready", !!f); });
+file.addEventListener("change", () => { const f = file.files[0]; $("#file-name").textContent = f ? f.name : "Drop a CSV or Excel file here"; $("#file-note").textContent = f ? `${size(f.size)}, ready to upload` : "or click to choose one (.csv, .xlsx, .xlsm, .xls)"; drop.classList.toggle("ready", !!f); });
 for (const [type, on] of [["dragenter", true], ["dragover", true], ["dragleave", false], ["drop", false]]) drop.addEventListener(type, () => drop.classList.toggle("over", on));
 $("#upload").addEventListener("submit", (e) => { e.preventDefault(); act(e.submitter, async () => { const f = new FormData(), chosen = file.files[0]; if (chosen.size > settings.max_upload_mb * 1024 * 1024) throw new Error(`The file is larger than the limit of ${settings.max_upload_mb} MB.`); f.append("file", chosen); mapping(await api("/api/datasets/upload", { method: "POST", body: f })); load($("#history"), history); }); });
 $("#template").href = fileUrl("/api/datasets/template");
-if (cfg) { fill($("#feed"), feed()); await Promise.all([load($("#history"), history), load($("#versions"), versions), load($("#demo"), demo)]); }
+if (cfg) { say("Open the hatch. Drop your data in."); fill($("#feed"), feed()); await Promise.all([load($("#history"), history), load($("#versions"), versions), load($("#demo"), demo)]); }

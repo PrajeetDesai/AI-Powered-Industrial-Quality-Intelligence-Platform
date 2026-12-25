@@ -3,41 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#5b3df0">
+  <meta name="theme-color" content="#0c0b0e">
   <title>Reports | Industrial AI</title>
   <link rel="icon" href="/favicon.svg">
-  <link rel="preload" href="/vendor/jakarta/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/archivo/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/vendor/anybody/anybody-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/layout.css">
   <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages.css">
   <script src="/js/theme.js"></script>
   <script src="/vendor/chart.umd.js" defer></script>
-  <script type="module" src="/js/pages/reports.js"></script>
+  <script type="module" src="/js/pages/reports.js" blocking="render"></script>
 </head>
 <body data-page="reports">
 <main class="content">
-<div class="grid">
-  <section class="card span-12" data-icon="file-chart-column">
-    <header><div><h2>Create a report</h2><p class="sub">Reports use the data shown at the moment, production or demo. The PDF adds charts.</p></div></header>
-    <form id="create">
-      <fieldset class="choices" id="kind" aria-label="Report">
-        <label class="choice"><input type="radio" name="kind" value="quality" checked><span class="tile small"><i data-icon="award"></i></span><span><b>Quality summary</b><small>Lab results, prediction errors and models of all batches</small></span></label>
-        <label class="choice"><input type="radio" name="kind" value="batch"><span class="tile small"><i data-icon="layers"></i></span><span><b>Batch report</b><small>Phases, predictions, lab results, anomalies and important variables of one batch</small></span></label>
-        <label class="choice"><input type="radio" name="kind" value="anomalies"><span class="tile small"><i data-icon="triangle-alert"></i></span><span><b>Anomaly log</b><small>Every detected anomaly with its severity and explanation</small></span></label>
-        <label class="choice"><input type="radio" name="kind" value="models"><span class="tile small"><i data-icon="brain-circuit"></i></span><span><b>Model performance</b><small>Errors, versions and training data of the models</small></span></label>
-      </fieldset>
-      <div class="filters after">
-        <label class="field" id="batch-field" hidden>Batch<input id="batch" list="batches" autocomplete="off" placeholder="Type a batch ID"></label><datalist id="batches"></datalist>
-        <fieldset class="segments" id="format" aria-label="Format"><label><input type="radio" name="format" value="pdf" checked><i data-icon="file-text"></i>PDF</label><label><input type="radio" name="format" value="xlsx"><i data-icon="file-spreadsheet"></i>Excel</label><label><input type="radio" name="format" value="csv"><i data-icon="table-properties"></i>CSV</label><label><input type="radio" name="format" value="html"><i data-icon="globe"></i>Web page</label></fieldset>
-        <button class="primary"><i data-icon="plus"></i>Create report</button>
-      </div>
-    </form>
-  </section>
-  <section class="card span-12" data-icon="file-text">
-    <header><div><h2>Created reports</h2></div></header>
-    <div id="list" data-skeleton="rows"></div>
-  </section>
-</div>
+<section class="scene tall printer" data-photo="press" style="--focus-at: 50% 50%">
+  <img class="photo" src="/photos/press.jpg" alt="" fetchpriority="high">
+  <div class="voice"><h1>Reports</h1><p class="say"></p></div>
+  <form class="order solid" id="create">
+    <fieldset class="plates" id="kind" aria-label="Report">
+      <label class="plate-pick"><input type="radio" name="kind" value="quality" checked><b>Quality summary</b><small>Lab results, prediction errors and models of all batches</small></label>
+      <label class="plate-pick"><input type="radio" name="kind" value="batch"><b>Batch report</b><small>Phases, predictions, lab results, anomalies and important variables of one batch</small></label>
+      <label class="plate-pick"><input type="radio" name="kind" value="anomalies"><b>Anomaly log</b><small>Every detected anomaly with its severity and explanation</small></label>
+      <label class="plate-pick"><input type="radio" name="kind" value="models"><b>Model performance</b><small>Errors, versions and training data of the models</small></label>
+    </fieldset>
+    <div class="row">
+      <label class="field" id="batch-field" hidden>Batch<input id="batch" list="batches" autocomplete="off" placeholder="Type a batch ID"></label><datalist id="batches"></datalist>
+      <fieldset class="segments" id="format" aria-label="Format"><label><input type="radio" name="format" value="pdf" checked><i data-icon="file-text"></i>PDF</label><label><input type="radio" name="format" value="xlsx"><i data-icon="file-spreadsheet"></i>Excel</label><label><input type="radio" name="format" value="csv"><i data-icon="table-properties"></i>CSV</label><label><input type="radio" name="format" value="html"><i data-icon="globe"></i>Web page</label></fieldset>
+      <button class="primary"><i data-icon="plus"></i>Create report</button>
+    </div>
+    <p class="hint">Reports use the data shown at the moment, production or demo. The PDF adds charts.</p>
+  </form>
+</section>
+<section class="bay">
+  <header class="lead"><h2>Fresh from the press</h2><p>All created reports, the newest first.</p></header>
+  <div id="list" data-skeleton="rows"></div>
+</section>
 </main>
 </body>
 </html>
