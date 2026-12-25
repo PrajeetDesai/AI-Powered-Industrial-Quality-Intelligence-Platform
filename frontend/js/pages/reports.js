@@ -1,9 +1,12 @@
-import { api, fileUrl } from "../core/api.js";
+import { ahead, api, fileUrl } from "../core/api.js";
 import { icon } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
 import { say, word } from "../core/scene.js";
 import { $, act, dt, empty, fill, h, load, sure, tag, toast } from "../core/ui.js";
 
+const ALL = { page_size: 500, brief: true };
+ahead("/api/reports");
+ahead("/api/batches", ALL);
 const settings = await initPage(), chosen = (group) => $(`#${group} :checked`).value;
 const FORMAT = { pdf: ["PDF", "PDF"], html: ["Web page", "WEB"], xlsx: ["Excel", "XLS"], csv: ["CSV", "CSV"] }; // name, and the letters on the sheet
 let every = false; // show all sheets, not only the newest
@@ -25,6 +28,6 @@ $("#create").addEventListener("submit", (e) => { e.preventDefault(); act(e.submi
 if (settings) {
   toggle();
   await load($("#list"), list);
-  const d = await api("/api/batches", { query: { page_size: 500 } }).catch(() => ({ items: [] }));
+  const d = await api("/api/batches", { query: ALL }).catch(() => ({ items: [] }));
   fill($("#batches"), d.items.map((b) => h("option", { value: b.batch_id })));
 }

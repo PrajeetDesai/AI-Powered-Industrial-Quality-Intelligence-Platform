@@ -1,13 +1,20 @@
-"""Serves the static frontend with Python's standard library. No Node.js and no build step."""
+"""Serves the static frontend with Python's standard library. No Node.js and no build step.
+
+Every page names its styles, scripts and photos with the version of the files, for example /v/3f0c2a91bd/css/layout.css. So a browser loads
+each of them once and keeps it. When a file changes, the next page that opens names a new version, and the browser loads the new files."""
 from __future__ import annotations
 
 import errno
+import hashlib
+import io
 import logging
 import os
+import re
 import socket
 import socketserver
 import sys
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -17,26 +24,67 @@ from backend.core.config import ADDRESSES, BACKEND_PORT, FRONTEND_PORT
 
 DIRECTORY = Path(__file__).resolve().parent / "frontend"
 log = logging.getLogger("industrial_ai")
+VERSIONED = re.compile(r"/v/[0-9a-f]{10}(?=/)")
+OWN_FILES = re.compile(r'(?<=")/(?=(?:css|js|vendor|photos)/|favicon\.svg)')
+_version = (0.0, "")
+
+
+def _files(folder: str | Path) -> Iterator[tuple[str, int, int]]:
+    """Name, size and time of every file. The listing of a folder has all of it on Windows, so no file has to be opened."""
+    with os.scandir(folder) as entries:
+        for e in entries:
+            if e.is_dir():
+                yield from _files(e.path)
+            else:
+                yield e.path, e.stat().st_size, e.stat().st_mtime_ns
+
+
+def version() -> str:
+    """A short name for the present state of all files. It is worked out again after a second, so changes show without a restart."""
+    global _version
+    now = time.monotonic()
+    if not _version[1] or now - _version[0] > 1:
+        state = sorted(_files(DIRECTORY))
+        _version = now, hashlib.sha256(repr((BACKEND_PORT, state)).encode()).hexdigest()[:10]
+    return _version[1]
 
 
 class Handler(SimpleHTTPRequestHandler):
     # Windows may map .js to text/plain in the registry, and browsers refuse such modules.
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".html": "text/html; charset=utf-8"}
+    protocol_version = "HTTP/1.1"  # one connection serves many files
     timeout = 120  # a connection that stays silent does not keep its thread forever; browsers give up on it earlier
+    disable_nagle_algorithm = True  # otherwise the last part of a file may wait for an answer to the part before
+    wbufsize = 1 << 16
+    keep = False  # whether the browser may keep the answer without asking again
 
-    def do_GET(self) -> None:
-        if self.path.split("?")[0] == "/js/config.js":  # the pages learn the API port from the same setting as the API
-            body = f"export const API_PORT = {BACKEND_PORT};\n".encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/javascript")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-        super().do_GET()
+    def send_head(self) -> Any:
+        self.path = self.path.split("?")[0]
+        if found := VERSIONED.match(self.path):
+            self.path = self.path[found.end():]
+        self.keep = bool(found)
+        if self.path == "/js/config.js":  # the pages learn the API port from the same setting as the API
+            return self._text(f"export const API_PORT = {BACKEND_PORT};\n")
+        file = Path(self.translate_path(self.path), "index.html" if self.path.endswith("/") else "")
+        if file.suffix == ".html" and file.is_file():
+            self.keep = False
+            return self._text(OWN_FILES.sub(f"/v/{version()}/", file.read_text(encoding="utf-8")))
+        return super().send_head()
+
+    def _text(self, text: str) -> io.BytesIO:
+        body = text.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type("x.js" if self.path.endswith(".js") else "x.html"))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        return io.BytesIO(body)
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        self.keep = False
+        super().send_error(code, message, explain)
 
     def end_headers(self) -> None:
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if self.keep else "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 

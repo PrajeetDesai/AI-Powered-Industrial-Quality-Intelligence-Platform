@@ -1,11 +1,14 @@
-import { api, openLevels } from "../core/api.js";
+import { ahead, api, openLevels } from "../core/api.js";
 import { bars, canvasIn, COLORS, line, phaseMarks } from "../core/charts.js";
 import { icon } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
 import { embers, rise, say, word } from "../core/scene.js";
-import { $, act, batchLink, count, dt, empty, fill, h, load, notice, num, options, pager, param, patch, poll, refreshMs, sig, table, tag, toast, unit } from "../core/ui.js";
+import { $, act, batchLink, count, day, dt, empty, fill, group, h, load, notice, num, options, pager, param, patch, poll, refreshMs, sig, table, tag, toast, unit } from "../core/ui.js";
 import { bar, thermogram } from "../core/visuals.js";
 
+const MAP = { acknowledged: false, page_size: 500 }; // the anomalies on the map
+ahead("/api/anomalies/summary");
+ahead("/api/anomalies", MAP);
 const settings = await initPage(), cfg = settings?.config, state = { page: 1, open: null };
 const val = (i) => $(`#${i}`).value;
 const LEVELS = [["critical", "Critical", "Far outside the usual range or impossible values"], ["high", "High", "Clear deviation"], ["warning", "Warning", "Worth a look"]];
@@ -23,8 +26,8 @@ async function overview() {
   const s = await api("/api/anomalies/summary"), by = await openLevels(s), first = !$("#stats .rung"), lead = s.by_variable[0];
   say(!s.open ? "Nothing unusual is open." : [`${word(s.open)} ${s.open === 1 ? "anomaly is" : "anomalies are"} open. `, by.critical ? { text: `${word(by.critical)} ${by.critical === 1 ? "is" : "are"} critical.`, href: "#log", tone: "critical" } : "None is critical."]);
   $("#spread").textContent = s.open ? `They touch ${count(s.batches_affected, "batch", "batches")}. ${lead ? `${lead.label} stands out most often.` : ""}` : "New ones appear here as soon as a reading leaves its usual range.";
-  patch($("#stats"), LEVELS.map(([key, name, about]) => h("button", { type: "button", class: `rung t-${key}`, "aria-pressed": String(val("severity") === key), onclick: () => filter({ severity: val("severity") === key ? "" : key, ack: "false" }) }, h("i", { class: "lamp" }), h("span", { class: "name" }, name), h("b", { "data-n": key }, by[key].toLocaleString("en-US")), h("small", {}, about), bar(s.open ? by[key] / s.open : 0))));
-  if (first) for (const [key] of LEVELS) rise($(`[data-n=${key}]`), by[key], (v) => Math.round(v).toLocaleString("en-US"));
+  patch($("#stats"), LEVELS.map(([key, name, about]) => h("button", { type: "button", class: `rung t-${key}`, "aria-pressed": String(val("severity") === key), onclick: () => filter({ severity: val("severity") === key ? "" : key, ack: "false" }) }, h("i", { class: "lamp" }), h("span", { class: "name" }, name), h("b", { "data-n": key }, group(by[key])), h("small", {}, about), bar(s.open ? by[key] / s.open : 0))));
+  if (first) for (const [key] of LEVELS) rise($(`[data-n=${key}]`), by[key], (v) => group(Math.round(v)));
   if ($("#variable").options.length === 0) { fill($("#variable"), options(s.by_variable.map((x) => [x.key, x.label]), "", "All")); fill($("#method"), options(s.by_method.map((x) => [x.key, x.label]), "", "All")); fill($("#phase"), options(cfg.phases.map((p) => [p.name, p.name]), "", "All")); }
   for (const [id, key] of [["by-variable", "by_variable"], ["by-method", "by_method"]]) {
     if (s[key].length) bars(canvasIn($(`#${id}`), "", id.replace("-", " ")), { labels: s[key].map((x) => x.label), series: [{ label: "Anomalies", data: s[key].map((x) => x.count), color: "--accent" }], xTitle: "Number of anomalies", format: (v) => String(v) });
@@ -35,13 +38,16 @@ async function overview() {
 
 // --- when and where ---------------------------------------------------------------------------
 const HOUR = 3600e3, DAY = 24 * HOUR, STEPS = [1, 2, 3, 6, 12, 24, 48, 72, 168, 336, 720, 2160].map((n) => n * HOUR), GLOW = { warning: 0.24, high: 0.6, critical: 0.96 }, ORDER = ["warning", "high", "critical"];
+let mapped = null; // what the map shows, so that it is not drawn again while nothing changes
 /** Variables from top to bottom, time from left to right, and in every field the newest open anomalies as heat. */
 async function heatmap(s) {
-  const root = $("#heat"), { items, total } = await api("/api/anomalies", { query: { acknowledged: false, page_size: 500 } });
+  const root = $("#heat"), { items, total } = await api("/api/anomalies", { query: MAP }), now = JSON.stringify([s, items, innerWidth < 760]);
+  if (now === mapped) return;
+  mapped = now;
   if (!items.length) { fill(root, empty("No open anomalies. The map stays dark.")); return; }
   const at = (a) => new Date(a.timestamp).getTime(), times = items.map(at), lo = Math.min(...times), hi = Math.max(...times), wish = innerWidth < 760 ? 14 : 36, step = STEPS.find((x) => (hi - lo) / x <= wish - 1) || STEPS.at(-1);
   const start = step >= DAY ? new Date(lo).setHours(0, 0, 0, 0) : Math.floor(lo / step) * step, n = Math.floor((hi - start) / step) + 1, every = Math.ceil(n / (innerWidth < 760 ? 4 : 9));
-  const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }), hour = (t) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), name = (t) => (step >= DAY ? day(t) : `${day(t)}, ${hour(t)}`);
+  const name = (t) => (step >= DAY ? day(t) : `${day(t)}, ${dt(t, false)}`);
   const cols = Array.from({ length: n }, (_, i) => ({ from: start + i * step, mark: i % every ? "" : name(start + i * step) }));
   const rows = s.by_variable.map((v) => ({ ...v, items: items.filter((a) => a.variable === v.key) })).filter((v) => v.items.length).map((v) => ({ ...v, saying: `${v.label}: ${count(v.items.length, "open anomaly", "open anomalies")}` }));
   const cells = rows.map((r) => { const c = cols.map(() => []); for (const a of r.items) c[Math.min(n - 1, Math.floor((at(a) - start) / step))].push(a); return c; });
@@ -49,7 +55,7 @@ async function heatmap(s) {
   patch(root, thermogram(rows, cols, (i, k) => {
     const list = cells[i][k], top = list.length && worst(list);
     return { n: list.length, hot: top ? GLOW[top.severity] : 0, title: top ? `${rows[i].label}, ${step > DAY ? "from " : ""}${name(cols[k].from)}: ${count(list.length, "anomaly", "anomalies")}, the worst is ${{ warning: "a warning", high: "high", critical: "critical" }[top.severity]}` : null };
-  }, (r, c) => (c ? chart(worst(cells[rows.indexOf(r)][cols.indexOf(c)]), true) : filter({ variable: r.key, ack: "false" }))), total > items.length && h("p", { class: "hint after" }, `The map shows the newest ${items.length} of ${total.toLocaleString("en-US")} open anomalies.`));
+  }, (r, c) => (c ? chart(worst(cells[rows.indexOf(r)][cols.indexOf(c)]), true) : filter({ variable: r.key, ack: "false" }))), total > items.length && h("p", { class: "hint after" }, `The map shows the newest ${items.length} of ${group(total)} open anomalies.`));
 }
 
 // --- the list --------------------------------------------------------------------------------------
@@ -99,9 +105,9 @@ $("#detect").addEventListener("click", (e) => act(e.target, async () => { const 
 if (cfg) {
   embers($(".scene"), { x: 34, y: 30, w: 26, h: 40, n: 18, dx: 220, dy: -260 });
   $("#search").value = param("batch") || "";
-  await load($("#heat"), overview);
+  const above = load($("#heat"), overview);
   await load($("#list"), list);
   const worst = found && [...found.items].sort((a, b) => ORDER.indexOf(b.severity) - ORDER.indexOf(a.severity))[0];
-  if (worst) await chart(worst);
+  await Promise.all([above, worst && chart(worst)]);
   poll(async () => { await list(); await overview(); }, refreshMs(settings));
 }

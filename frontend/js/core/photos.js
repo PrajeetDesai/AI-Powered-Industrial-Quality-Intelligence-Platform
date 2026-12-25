@@ -21,8 +21,9 @@ export const PHOTOS = { // name of the file: what it shows, who made it, licence
   gauge: ["Old pressure gauge", "PxHere", "CC0", "https://pxhere.com/en/photo/745884"],
   glow: ["Burner heating a metal rod", "NASA", "public domain", "https://images.nasa.gov/details/GRC-2015-C-02883"],
 };
+const PLACE = new URL("../../photos/", import.meta.url).pathname; // next to this script, with the same version in its address
 /** size: "" for 1920 pixels, "-s" for 960, "-heat" for the heat picture. */
-export const photo = (name, size = "") => `/photos/${name}${size}.jpg`;
+export const photo = (name, size = "") => `${PLACE}${name}${size}.jpg`;
 
 /** The photo of a production phase. Phases with other names take the pictures in their order. */
 const STAGES = ["charging", "heating", "reaction", "cooling", "finishing"];

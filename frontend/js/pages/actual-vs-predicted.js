@@ -49,6 +49,8 @@ if (cfg) {
   pills(target, "Quality parameter", toneOf);
   target.addEventListener("change", async () => { await models(); load($("#table"), show); });
   for (const el of [source, stage, model]) el.addEventListener("change", () => load($("#table"), show));
+  const first = load($("#table"), show); // without a choice it compares the model in use, which is the one that models() selects
   await models().catch(() => {});
-  await load($("#table"), show);
+  await first;
+  if (model.value && !model.selectedOptions[0].text.endsWith("(in use)")) await load($("#table"), show); // none is in use: the list starts with another one
 }

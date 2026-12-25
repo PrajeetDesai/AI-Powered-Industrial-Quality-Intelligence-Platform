@@ -7,6 +7,7 @@ export class ApiError extends Error {
 }
 
 const underway = new Map(); // identical reads that are still running share one request
+const early = new Map(); // answers a page asked for before it needs them
 let signIn = null;
 /** The page frame registers the dialog that asks for the access key. */
 export const onSignIn = (fn) => { signIn = fn; };
@@ -49,10 +50,19 @@ async function send(path, method, body, query, again = false) {
 }
 
 export function api(path, { method = "GET", body, query } = {}) {
-  if (method !== "GET") return send(path, method, body, query);
-  const key = url(path, query).href;
+  if (method !== "GET") { early.clear(); return send(path, method, body, query); }
+  const key = url(path, query).href, ready = early.get(key);
+  if (ready) { early.delete(key); return ready; }
   if (!underway.has(key)) underway.set(key, send(path, method, body, query).finally(() => underway.delete(key)));
   return underway.get(key);
+}
+
+/** Asks for something that the page needs in a moment. The next api() call with the same address gets this answer, so requests run side by side instead of one after the other. */
+export function ahead(path, query) {
+  const key = url(path, query).href, answer = api(path, { query });
+  answer.catch(() => { /* whoever needs the answer reports the problem */ });
+  early.set(key, answer);
+  setTimeout(() => { if (early.get(key) === answer) early.delete(key); }, 15000); // nobody needed it, and later it would be out of date
 }
 
 export const fileUrl = (path, query) => url(path, query).href;

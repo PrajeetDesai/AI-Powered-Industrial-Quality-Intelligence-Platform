@@ -97,6 +97,31 @@ def test_predictions(trained):
     assert len(c.get("/api/predictions/history", params={"batch_id": "24/0045", "target": "moisture"}).json()) == 3
 
 
+def test_course_says_the_same_as_single_predictions(trained):
+    c, bid = trained, "24/0044"
+    stored = c.get("/api/predictions/history", params={"batch_id": bid}).json()
+    for by, step, points in (("progress", 1, [n / 100 for n in range(1, 99)]), ("phase", 5, ["Charging", "Heating", "Reaction", "Cooling", "Finishing"])):
+        course = c.get("/api/predictions/course", params={"batch_id": bid, "by": by, "step": step}).json()["points"]
+        assert [p[by] for p in course] == points
+        for p in course if by == "phase" else course[::9]:  # the first ones have too few readings
+            one = c.post("/api/predictions/run", json={"batch_id": bid, by: p[by], "store": False}).json()
+            if "error" in p:
+                assert one["detail"] == p["error"] and p["predictions"] == []
+                continue
+            assert len(p["predictions"]) == 3 and p["phase"] == one["phase"]
+            for a, b in zip(p["predictions"], one["predictions"]):
+                assert (a["value"], a["lower"], a["upper"]) == pytest.approx((b["value"], b["lower"], b["upper"])) and {a[k] == b[k] for k in ("target", "model_id", "mode", "phase", "progress", "reading_ts", "status", "in_training")} == {True}
+    assert "error" in c.get("/api/predictions/course", params={"batch_id": bid, "step": 1}).json()["points"][0]
+    assert c.get("/api/predictions/history", params={"batch_id": bid}).json() == stored
+    assert c.get("/api/predictions/course", params={"batch_id": "nope"}).status_code == 404
+
+
+def test_short_list_of_batches(loaded):
+    full, brief = (loaded.get("/api/batches", params={"page_size": 5, "brief": b}).json() for b in (False, True))
+    left_out = set(full["items"][0]) - set(brief["items"][0])
+    assert {"predictions", "quality", "open_anomalies"} <= left_out and [{k: v for k, v in b.items() if k not in left_out} for b in full["items"]] == brief["items"]
+
+
 def test_live_ingestion(trained):
     c = trained
     start = datetime.now() - timedelta(hours=2)

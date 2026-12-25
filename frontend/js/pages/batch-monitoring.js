@@ -1,4 +1,4 @@
-import { api, batchPath } from "../core/api.js";
+import { ahead, api, batchPath } from "../core/api.js";
 import { canvasIn, COLORS, line, phaseMarks } from "../core/charts.js";
 import { icon } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
@@ -7,9 +7,13 @@ import { say, word } from "../core/scene.js";
 import { $, act, count, doubt, dt, empty, fill, forecast, h, load, notice, num, options, pager, param, patch, pct, poll, refreshMs, span, sure, table, tag, toast, unit, worst } from "../core/ui.js";
 import { hottest, phaseBar, progress, qualityRow, tank } from "../core/visuals.js";
 
-const settings = await initPage();
-const cfg = settings?.config, state = { page: 1, selected: param("batch"), sensor: Object.keys(cfg?.sensors || {})[0] };
-const val = (id) => $(`#${id}`).value;
+const state = { page: 1, selected: param("batch") }, val = (id) => $(`#${id}`).value;
+const wanted = () => ({ search: val("search").trim(), status: val("status"), product: val("product"), result: val("result"), sort: val("sort"), page: state.page, page_size: 12 });
+if (["running", "completed"].includes(param("status"))) $("#status").value = param("status");
+ahead("/api/predictions/live");
+ahead("/api/batches", wanted());
+const settings = await initPage(), cfg = settings?.config;
+state.sensor = Object.keys(cfg?.sensors || {})[0];
 let found;
 
 /** The running batches as glass tanks on the photo. */
@@ -25,7 +29,7 @@ async function running() {
 }
 
 async function list() {
-  const d = found = await api("/api/batches", { query: { search: val("search").trim(), status: val("status"), product: val("product"), result: val("result"), sort: val("sort"), page: state.page, page_size: 12 } });
+  const d = found = await api("/api/batches", { query: wanted() });
   if ($("#product").options.length !== d.products.length + 1) fill($("#product"), options(d.products.map((p) => [p, p]), val("product"), "All"));
   state.selected ||= d.items[0]?.batch_id;
   draw(d);
@@ -86,7 +90,6 @@ $("#filters").addEventListener("reset", search);
 $("#filters").addEventListener("submit", (e) => e.preventDefault());
 $("#create").addEventListener("submit", (e) => { e.preventDefault(); act(e.submitter, async () => { const b = await api("/api/batches", { method: "POST", body: { batch_id: $("#new-id").value, product: $("#new-product").value || null } }); e.target.reset(); toast(settings.demo_mode ? `Batch ${b.batch_id} registered in production data. To see it, choose Show production data under Data Upload and Management.` : `Batch ${b.batch_id} registered.`); list(); }); });
 if (cfg) {
-  if (["running", "completed"].includes(param("status"))) $("#status").value = param("status");
   await Promise.all([load($("#list"), list), running().catch(() => {})]);
   await detail(true);
   poll(async () => { await list(); await Promise.all([detail(), running()]); }, refreshMs(settings));

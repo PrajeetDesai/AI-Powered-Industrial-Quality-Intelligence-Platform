@@ -52,7 +52,7 @@ def enrich(db, batches: list[Batch], cfg) -> list[dict]:
 @router.get("")
 def list_batches(db: DB, scope: Scope, cfg: Config, search: str = "", status: Literal["running", "completed"] | None = None, product: str | None = None,
                  result: Literal["out_of_spec"] | None = None, sort: Literal["start_time", "batch_id", "progress"] = "start_time", desc: bool = True,
-                 page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=500)):
+                 page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=500), brief: bool = Query(False, description="Leave out predictions, lab results and anomalies")):
     q = select(Batch).where(Batch.scope == scope)
     if search:
         s = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -69,7 +69,7 @@ def list_batches(db: DB, scope: Scope, cfg: Config, search: str = "", status: Li
     col = SORTS[sort]
     rows = db.scalars(q.order_by(col.desc() if desc else col.asc(), Batch.id.desc()).offset((page - 1) * page_size).limit(page_size)).all()
     products = db.scalars(select(Batch.product).where(Batch.scope == scope, Batch.product.is_not(None)).distinct().order_by(Batch.product)).all()
-    return {"total": total, "page": page, "page_size": page_size, "products": products, "items": enrich(db, rows, cfg)}
+    return {"total": total, "page": page, "page_size": page_size, "products": products, "items": [batch_dict(b) for b in rows] if brief else enrich(db, rows, cfg)}
 
 
 @router.post("", status_code=201)

@@ -1,4 +1,4 @@
-import { api } from "../core/api.js";
+import { ahead, api } from "../core/api.js";
 import { bars, canvasIn } from "../core/charts.js";
 import { colorOf, toneOf } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
@@ -6,6 +6,9 @@ import { say } from "../core/scene.js";
 import { $, act, empty, fill, h, load, longId, low, notice, num, options, param, pct, pills, sig, table, unit } from "../core/ui.js";
 import { bar, pushes, rivers } from "../core/visuals.js";
 
+const ALL = { page_size: 500, brief: true };
+ahead("/api/explain/across-targets");
+ahead("/api/batches", ALL);
 const settings = await initPage(), cfg = settings?.config, target = $("#target");
 let shares = null; // how much every sensor counts for every parameter
 
@@ -54,12 +57,12 @@ if (cfg) {
   fill(target, options(Object.entries(cfg.targets).map(([k, t]) => [k, t.label]), param("target")));
   fill($("#phase"), options(cfg.phases.map((p) => [p.name, `the end of ${p.name}`]), "", "its last reading"));
   pills(target, "Quality parameter", toneOf);
-  const d = await api("/api/batches", { query: { page_size: 500 } }).catch(() => ({ items: [] }));
-  fill($("#batches"), d.items.map((b) => h("option", { value: b.batch_id })));
-  $("#batch").value = param("batch") || d.items[0]?.batch_id || "";
   const main = async () => { await load($("#features"), overall); if (!$("#features canvas")) fill($("#by-sensor"), empty("No model for this parameter yet.")); };
   const all = () => Promise.all([main(), load($("#explain"), explain)]);
   target.addEventListener("change", all);
   $("#pick").addEventListener("submit", (e) => { e.preventDefault(); act(e.submitter, () => load($("#explain"), explain)); });
-  await Promise.all([all(), load($("#across"), across)]);
+  const above = Promise.all([main(), load($("#across"), across)]), d = await api("/api/batches", { query: ALL }).catch(() => ({ items: [] }));
+  fill($("#batches"), d.items.map((b) => h("option", { value: b.batch_id })));
+  $("#batch").value ||= param("batch") || d.items[0]?.batch_id || "";
+  await Promise.all([above, load($("#explain"), explain)]);
 }

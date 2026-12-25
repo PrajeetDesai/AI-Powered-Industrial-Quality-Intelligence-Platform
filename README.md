@@ -61,7 +61,7 @@ Every page opens with a photograph and one sentence that says how things stand. 
 
 The photographs are symbols. None of them shows the plant whose data is on the page, and the heat colours are drawn from their brightness, not measured.
 
-**Motion** can be set to full, calm or none under *Settings*. When the system asks for less motion, as the Windows Server used for the tests does, the pages start calm and offer *Turn on animations* at the top right.
+**Motion** can be set to full, calm or none under *Settings*. Calm means that nothing moves by itself: a page draws only when there is something new. When the system asks for less motion, as the Windows Server used for the tests does, the pages start calm and offer *Turn on animations* at the top right.
 
 ## Features
 
@@ -120,7 +120,7 @@ requirements.txt        Python libraries with fixed versions
 config/                 default process definition (parameters, sensors, phases, limits)
 backend/
   main.py               the FastAPI application
-  api/                  endpoints, one file per topic
+  api/                  endpoints, one file per topic, and the memory for repeated answers
   core/                 configuration, access protection, logging
   database/             tables and sessions
   ingestion/            reading files, validation, batch recognition, storing
@@ -178,7 +178,15 @@ Stop everything with Ctrl+C. Backend and frontend can also be started separately
 .venv\Scripts\python frontend_server.py
 ```
 
-On Windows, do not start the API with a plain `uvicorn` command. Python's default event loop there can close the port for good when a client disconnects at the wrong moment; `run.py` uses a loop that keeps running. It serves up to 400 connections at the same time on Windows.
+### If the pages feel slow
+
+- **Motion.** Without a graphics card, or over Remote Desktop, the processor has to draw everything. Leave *Motion* under *Settings* at calm or none on such a computer.
+- **Other programs.** A program that keeps the processor busy slows the pages and the predictions down as well. The Task Manager shows which one it is.
+- **First visit.** Only the first visit loads scripts, styles and photographs. The browser then keeps them until a file changes, and the server keeps its answers until the data changes.
+
+### On Windows
+
+Do not start the API with a plain `uvicorn` command. Python's default event loop there can close the port for good when a client disconnects at the wrong moment; `run.py` uses a loop that keeps running. It serves up to 400 connections at the same time on Windows.
 
 ### First steps with demo data
 
@@ -341,6 +349,7 @@ To add a quality parameter, enter it under *Settings*, import its lab results an
 | *Batch Monitoring*, *Predict now* | A new prediction for the selected batch. |
 | *Actual vs Predicted* | Lab results against predictions that never saw them, with MAE, RMSE, R² and the error of each batch. |
 | `POST /api/predictions/run` | The same for other programs: `{"batch_id": "B-1001", "phase": "Reaction"}`, or with `progress` or `until`. |
+| `GET /api/predictions/course` | How the forecast of a batch developed, in one request: `?batch_id=B-1001&by=phase`, or `by=progress` for steps of 5 %. Nothing is stored. |
 
 The first prediction needs two readings. Its interval comes from the errors on batches the model had not seen, separately for each phase, and is meant to contain the real value in 90 % of the cases. *Model Performance* shows how often it really did.
 

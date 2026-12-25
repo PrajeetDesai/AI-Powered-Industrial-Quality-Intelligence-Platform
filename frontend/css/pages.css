@@ -3,7 +3,7 @@
 /* --- dashboard: the plant with its figures ---------------------------------------------------- */
 .plant { justify-content: space-between; }
 .plant .say { max-width: 24ch; }
-.plant > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .82), rgba(12, 11, 14, .1) 42%, transparent 60%), linear-gradient(to right, rgba(12, 11, 14, .6), transparent 66%); }
+.plant { --shade-up: .82 0%, .1 42%, 0 60%; --shade-side: .6 0%, 0 66%; }
 .pins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .pin { display: block; padding: 14px 18px 17px; border-radius: 3px 3px 30px 3px; background: rgba(12, 11, 14, .8); box-shadow: 0 0 0 1px rgba(255, 255, 255, .17); color: var(--night-ink); text-decoration: none; transition: background .25s, transform .4s var(--out); }
 .pin:hover { background: rgba(12, 11, 14, .96); color: var(--night-ink); transform: translateY(-5px); }
@@ -64,7 +64,7 @@
 
 /* --- monitoring: glass tanks in front of copper kettles --------------------------------------------- */
 .scene.hall { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; min-height: min(86svh, 940px); }
-.hall > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .9), rgba(12, 11, 14, .35) 52%, rgba(12, 11, 14, .25)), linear-gradient(to right, rgba(12, 11, 14, .8), rgba(12, 11, 14, .3) 70%); }
+.hall { --shade-up: .9 0%, .35 52%, .25 100%; --shade-side: .8 0%, .3 70%; }
 .vats { display: flex; align-items: stretch; justify-content: flex-end; gap: clamp(14px, 1.8vw, 34px); max-width: 60vw; }
 .vat { --w: clamp(74px, calc(46vw / var(--n) - 40px), 168px); flex: none; display: grid; justify-items: start; align-content: start; gap: 3px; min-height: 0; padding: 14px 14px 16px; border: 0; border-radius: 3px 3px 30px 3px; background: rgba(12, 11, 14, .62); color: var(--night-ink); box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); text-align: left; transition: transform .45s var(--out), background .25s; }
 .vat::before { display: none; }
@@ -99,7 +99,7 @@
 
 /* --- live: the vessel with its probes ------------------------------------------------------------------ */
 .scene.reactor { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(290px, 1fr) minmax(330px, 1.12fr); align-items: end; gap: clamp(20px, 2.6vw, 48px); }
-.reactor > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .9), rgba(12, 11, 14, .3) 50%, rgba(12, 11, 14, .2)), linear-gradient(to right, rgba(12, 11, 14, .86), rgba(12, 11, 14, .44) 60%, rgba(12, 11, 14, .6)); }
+.reactor { --shade-up: .9 0%, .3 50%, .2 100%; --shade-side: .86 0%, .44 60%, .6 100%; }
 .reactor .say { font-size: clamp(34px, min(4.3vw, 8.6vh), 78px); }
 .pilot { display: grid; grid-template-columns: minmax(180px, 300px) minmax(0, 1fr); align-items: end; gap: 8px 20px; margin-top: clamp(20px, 3.4vh, 40px); }
 .pilot .hint { padding-bottom: 12px; }
@@ -223,7 +223,7 @@
 }
 
 /* --- batch history: every batch as a stripe of heat ------------------------------------------------------ */
-.cellar > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .95), rgba(12, 11, 14, .5) 46%, rgba(12, 11, 14, .2)), linear-gradient(to right, rgba(12, 11, 14, .74), rgba(12, 11, 14, .1) 70%); }
+.cellar { --shade-up: .95 0%, .5 46%, .2 100%; --shade-side: .74 0%, .1 70%; }
 .seek { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: end; gap: 14px 20px; width: min(860px, 100%); }
 .scene.cellar { gap: clamp(20px, 2.1vw, 40px); }
 .cellar .say { max-width: 28ch; font-size: clamp(30px, min(4.1vw, 8vh), 74px); }
@@ -247,7 +247,7 @@
 .closing td { vertical-align: top; }
 
 /* --- actual against predicted: the laboratory --------------------------------------------------------------- */
-.lab > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .95), rgba(12, 11, 14, .56) 42%, rgba(12, 11, 14, .1)), linear-gradient(to right, rgba(12, 11, 14, .76), rgba(12, 11, 14, .08) 70%); }
+.lab { --shade-up: .95 0%, .56 42%, .1 100%; --shade-side: .76 0%, .08 70%; }
 .lab .bar { height: 7px; }
 .bench { display: flex; flex-wrap: wrap; align-items: end; gap: 20px 26px; }
 .bench > * { flex: 1 1 auto; min-width: 0; max-width: 100%; }
@@ -263,7 +263,7 @@
 
 /* --- anomalies: the furnace ------------------------------------------------------------------------------------ */
 .scene.furnace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 430px); align-items: end; }
-.furnace > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .92), rgba(12, 11, 14, .16) 54%, transparent), linear-gradient(to right, rgba(12, 11, 14, .8), rgba(12, 11, 14, .05) 62%); }
+.furnace { --shade-up: .92 0%, .16 54%, 0 100%; --shade-side: .8 0%, .05 62%; }
 .ladder { display: grid; gap: 10px; }
 .rung { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3px 14px; min-height: 0; padding: 15px 22px 17px; border: 0; border-radius: 3px 3px 30px 3px; background: rgba(12, 11, 14, .8); box-shadow: 0 0 0 1px rgba(255, 255, 255, .17); color: var(--ink); text-align: left; transition: transform .45s var(--out), background .25s; }
 .rung::before { display: none; }
@@ -281,7 +281,7 @@
 
 /* --- feature importance: streams --------------------------------------------------------------------------------- */
 .scene.flows { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); align-items: center; gap: clamp(20px, 2.4vw, 44px); }
-.flows > .shade { background: linear-gradient(to right, rgba(12, 11, 14, .88), rgba(12, 11, 14, .7) 60%, rgba(12, 11, 14, .55)), linear-gradient(to top, rgba(12, 11, 14, .8), transparent 40%); }
+.flows { --shade-up: .8 0%, 0 40%; --shade-side: .88 0%, .7 60%, .55 100%; }
 .flows .say { font-size: clamp(34px, min(4.2vw, 9vh), 78px); }
 .flows .river path { stroke-opacity: .72; }
 .flows .drift { stroke-opacity: .62 !important; animation: drift 2.4s linear infinite; }
@@ -303,7 +303,7 @@
 .pushes .to .dot { border: 0; background: var(--glow); box-shadow: 0 0 26px 4px var(--glow); }
 .pushes .mark .what, .pushes .mark b { font: 660 18px/1.2 var(--show); overflow-wrap: anywhere; }
 @media (max-width: 1180px) { .scene.flows { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { .furnace > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .94), rgba(12, 11, 14, .62) 48%, rgba(12, 11, 14, .4) 74%, rgba(12, 11, 14, .1)); } }
+@media (max-width: 760px) { .furnace { --shade-up: .94 0%, .62 48%, .4 74%, .1 100%; --shade-side: 0 0%; } }
 @media (max-width: 1000px) { .scene.furnace { grid-template-columns: minmax(0, 1fr); } .ladder { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); } }
 @media (max-width: 760px) {
   .rung small { display: none; } .rung { padding: 12px 18px 13px; }
@@ -317,7 +317,7 @@
 .miss small { grid-column: 1 / -1; color: var(--ink-2); font-size: 14px; }
 
 /* --- models: the turbine ------------------------------------------------------------------------------------------- */
-.turbine > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .94), rgba(12, 11, 14, .42) 46%, rgba(12, 11, 14, .1)), linear-gradient(to right, rgba(12, 11, 14, .78), rgba(12, 11, 14, .1) 70%); }
+.turbine { --shade-up: .94 0%, .42 46%, .1 100%; --shade-side: .78 0%, .1 70%; }
 .turbine .say { max-width: 24ch; font-size: clamp(34px, min(5vw, 9.6vh), 92px); }
 .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px clamp(20px, 3vw, 56px); }
 .score { display: grid; justify-content: start; justify-items: start; gap: 8px; min-height: 0; padding: 18px 0 14px; border: 0; border-top: 3px solid rgba(255, 255, 255, .3); border-radius: 0; color: var(--ink); text-align: left; transition: border-color .25s; }
@@ -345,7 +345,7 @@ button.huge .icon { width: 24px; height: 24px; }
 .burning .tag { --c-ink: #9bcffb; }
 
 /* --- reports: the printing press --------------------------------------------------------------------------------------- */
-.printer > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .94), rgba(12, 11, 14, .56) 50%, rgba(12, 11, 14, .12)), linear-gradient(to right, rgba(12, 11, 14, .7), rgba(12, 11, 14, .1) 70%); }
+.printer { --shade-up: .94 0%, .56 50%, .12 100%; --shade-side: .7 0%, .1 70%; }
 .order { display: grid; gap: 22px; }
 .plates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .plate-pick { position: relative; display: grid; align-content: start; gap: 6px; padding: 20px 22px 26px; border-radius: 3px 3px 38px 3px; background: rgba(12, 11, 14, .74); box-shadow: 0 0 0 1px rgba(255, 255, 255, .2); cursor: pointer; transition: transform .45s var(--out), background .25s, color .25s; }
@@ -374,7 +374,7 @@ button.huge .icon { width: 24px; height: 24px; }
 
 /* --- data upload: the open hatch ------------------------------------------------------------------------------------------ */
 .scene.hatchway { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, min(43vw, 66vh)); align-items: end; }
-.hatchway > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .92), rgba(12, 11, 14, .2) 52%, transparent), linear-gradient(to right, rgba(12, 11, 14, .82), rgba(12, 11, 14, .2) 66%, rgba(12, 11, 14, .4)); }
+.hatchway { --shade-up: .92 0%, .2 52%, 0 100%; --shade-side: .82 0%, .2 66%, .4 100%; }
 .steps { display: flex; flex-wrap: wrap; gap: 10px 0; margin-top: clamp(20px, 3.6vh, 40px); counter-reset: step; }
 .steps li { position: relative; display: flex; align-items: center; gap: 11px; padding-right: 52px; color: var(--ink-2); font-weight: 600; counter-increment: step; }
 .steps li::before { content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--line-2); border-radius: 50%; font: 680 16px/1 var(--show); }
@@ -409,7 +409,7 @@ pre.code { max-height: 460px; margin: 0; padding: 24px 28px; overflow: auto; bor
 .demo-side .story { margin-top: 24px; }
 
 /* --- settings: a desk with drawers -------------------------------------------------------------------------------------------- */
-.wheelhouse > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .86), transparent 60%), linear-gradient(to right, rgba(12, 11, 14, .8), rgba(12, 11, 14, .05) 66%); }
+.wheelhouse { --shade-up: .86 0%, 0 60%; --shade-side: .8 0%, .05 66%; }
 .desk { display: grid; grid-template-columns: minmax(176px, 1.8fr) minmax(0, 10.2fr); gap: clamp(28px, 4.4vw, 84px); padding: clamp(40px, 5vw, 90px) var(--edge) 0; }
 .jump { position: sticky; top: 92px; align-self: start; display: grid; }
 .jump a { position: relative; padding: 9px 0 9px 22px; border-left: 3px solid var(--line-2); color: var(--ink-2); font: 600 17px/1.25 var(--show); font-stretch: 98%; text-decoration: none; transition: color .2s, font-stretch .35s var(--out); }
@@ -453,7 +453,7 @@ pre.code { max-height: 460px; margin: 0; padding: 24px 28px; overflow: auto; bor
   .drawer { scroll-margin-top: 132px; }
 }
 @media (max-width: 1000px) {
-  .hatchway > .shade { background: linear-gradient(to top, rgba(12, 11, 14, .92), rgba(12, 11, 14, .5) 45%, rgba(12, 11, 14, .66)); }
+  .hatchway { --shade-up: .92 0%, .5 45%, .66 100%; --shade-side: 0 0%; }
   .steps li:not([aria-current]) { color: var(--ink); }
 }
 @media (max-width: 1000px) { .scene.hatchway { grid-template-columns: minmax(0, 1fr); } .intake { justify-items: start; } .drop { width: min(100%, 400px); } .beside { grid-template-columns: minmax(0, 1fr); } .shot.turned { padding: 0; } .demo-side { padding: 0 var(--edge); } .shot.turned figure { min-height: 280px; margin: 0 0 0 28px; } }

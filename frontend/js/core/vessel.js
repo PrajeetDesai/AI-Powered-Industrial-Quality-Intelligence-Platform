@@ -1,6 +1,6 @@
 // The vessel on the live page, drawn on a canvas: the level is the progress of the batch, the colour shows how close the forecast is to a limit,
-// and the agitator turns with the measured speed. It draws at most 30 pictures a second and rests while nobody can see it.
-import { still } from "./scene.js";
+// and the agitator turns with the measured speed. It draws at most 25 pictures a second and rests while nobody can see it. In calm mode it only draws new values.
+import { gentle } from "./scene.js";
 import { heat } from "./visuals.js";
 
 const TAU = Math.PI * 2;
@@ -25,18 +25,18 @@ export class Vessel {
   set(aim) {
     Object.assign(this.aim, aim);
     if (aim.marks) this.marks = aim.marks;
-    if (!this.now || still) this.now = { ...this.aim, level: still ? this.aim.level : 0 };
+    if (!this.now || gentle) this.now = { ...this.aim, level: gentle ? this.aim.level : 0 };
     this.paint(0);
     this.wake();
   }
 
   wake() {
-    if (still || this.running || !this.now || !this.seen || document.hidden) return;
+    if (gentle || this.running || !this.now || !this.seen || document.hidden) return;
     this.running = true;
     const step = (t) => {
       if (!this.seen || document.hidden || !this.canvas.isConnected) { this.running = false; return; }
       requestAnimationFrame(step);
-      if (t - this.last < 32) return;
+      if (t - this.last < 39) return;
       const s = Math.min(0.1, (t - this.last) / 1000);
       this.last = t;
       for (const k of ["level", "warm", "rpm"]) this.now[k] += ((this.aim[k] ?? 0) - this.now[k]) * Math.min(1, s * 1.7);

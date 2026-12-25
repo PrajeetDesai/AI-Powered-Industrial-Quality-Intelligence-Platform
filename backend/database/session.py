@@ -45,6 +45,24 @@ def _pragmas(conn, _):
 
 
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
+_watcher: sqlite3.Connection | None = None
+
+
+def data_version() -> int | None:
+    """A number that is different after every change of the database, whoever made it. SQLite tells this to a connection that only watches. None if it cannot be read right now."""
+    global _watcher
+    try:
+        _watcher = _watcher or sqlite3.connect(DB_PATH, timeout=0, check_same_thread=False)
+        return _watcher.execute("PRAGMA data_version").fetchone()[0]
+    except sqlite3.Error:
+        return None
+
+
+def stop_watching() -> None:
+    global _watcher
+    if _watcher:
+        _watcher.close()
+    _watcher = None
 
 
 def init_db() -> None:

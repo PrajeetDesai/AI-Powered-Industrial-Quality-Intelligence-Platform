@@ -9,15 +9,16 @@ from datetime import datetime
 
 import joblib
 import numpy as np
+import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
 from backend.core.config import MODEL_DIR, ProcessConfig
 from backend.database.models import Batch, ModelRecord, Prediction
 from backend.database.session import SessionLocal, load_config
-from backend.features.engineering import cut
+from backend.features.engineering import array_features, array_sequence, cut, feature_names, to_arrays
 from backend.ingestion.service import load_readings
-from backend.ml.dataset import make_snapshot
+from backend.ml.dataset import Snapshots, make_snapshot
 from backend.preprocessing.cleaning import clean_batch
 
 log = logging.getLogger("industrial_ai.prediction")
@@ -90,14 +91,20 @@ def snapshot_for(db: Session, batch: Batch, bundle: dict, *, phase=None, progres
     """Clean and featurise a batch up to a cut-off using the configuration the model was trained with."""
     cfg = bundle["cfg"]
     raw = load_readings(db, batch.id)
-    if phase and phase not in cfg.phase_names:
-        raise PredictionUnavailable(f"Unknown phase '{phase}'.")
-    part = cut(raw, phase=phase, progress=progress, until=until, cfg=cfg) if len(raw) else raw
-    if len(part) < 2:
-        raise PredictionUnavailable("At least two sensor readings are needed at this point of the batch.")
+    part = _known(raw, cfg, phase=phase, progress=progress, until=until)
     whole = len(part) == len(raw) and batch.status == "completed"
     df, report = clean_batch(part, cfg)
     return make_snapshot(df, cfg, batch.id, whole, batch.start_time), df, report, whole
+
+
+def _known(raw: pd.DataFrame, cfg: ProcessConfig, **point) -> pd.DataFrame:
+    """The readings a prediction for this point of the batch may use."""
+    if point.get("phase") and point["phase"] not in cfg.phase_names:
+        raise PredictionUnavailable(f"Unknown phase '{point['phase']}'.")
+    part = cut(raw, cfg=cfg, **point) if len(raw) else raw
+    if len(part) < 2:
+        raise PredictionUnavailable("At least two sensor readings are needed at this point of the batch.")
+    return part
 
 
 def extrapolation(bundle: dict, x: np.ndarray) -> float:
@@ -110,32 +117,80 @@ def extrapolation(bundle: dict, x: np.ndarray) -> float:
 
 def predict(db: Session, batch: Batch, cfg: ProcessConfig, *, phase: str | None = None, progress: float | None = None,
             until: datetime | None = None, trigger: str = "manual", store: bool = True) -> dict:
-    models = active_models(db, batch.scope, cfg)
-    if not models:
-        kind = "demo" if batch.scope == "demo" else "production"
-        raise PredictionUnavailable(f"No trained {kind} model yet. Train models on {kind} data first.")
     rows, snaps, report, last = [], {}, {}, None
-    for target, rec in models.items():
+    for target, rec in _models(db, batch, cfg).items():
         b = load_bundle(rec)
         key = str(b["cfg"].feature_signature())
         if key not in snaps:
             snaps[key] = snapshot_for(db, batch, b, phase=phase, progress=progress, until=until)
         snap, df, report, whole = snaps[key]
         last = df.iloc[-1]
-        value = float(b["model"].predict(snap)[0])
-        half = b["widths"].get(last.phase, b["widths"]["*"])
         mode = "batch" if whole else "phase" if phase else "partial"
-        rows.append(Prediction(
-            batch_pk=batch.id, scope=batch.scope, target=target, value=value, lower=value - half, upper=value + half,
-            status=spec_status(value, value - half, value + half, cfg.targets[target]), phase=last.phase,
-            progress=1.0 if whole else round(float(min(0.99, last.elapsed / b["cfg"].planned_total)), 4), reading_ts=last.ts.to_pydatetime(),
-            model_id=rec.id, algorithm=rec.algorithm, trigger=trigger, mode=mode, in_training=batch.id in b["train_batches"],
-            extrapolation=round(extrapolation(b, snap.X[0]), 4), created_at=datetime.now()))
+        rows.append(_result(batch, rec, b, cfg, float(b["model"].predict(snap)[0]), snap.X[0], last, mode, trigger))
     if store:
         db.add_all(rows)
         db.commit()
     return {"batch_id": batch.batch_id, "scope": batch.scope, "demo": batch.scope == "demo", "phase": last.phase if last is not None else None,
             "reading_ts": last.ts if last is not None else None, "cleaning": report, "predictions": [prediction_dict(r, cfg) for r in rows]}
+
+
+def _models(db: Session, batch: Batch, cfg: ProcessConfig) -> dict[str, ModelRecord]:
+    if models := active_models(db, batch.scope, cfg):
+        return models
+    kind = "demo" if batch.scope == "demo" else "production"
+    raise PredictionUnavailable(f"No trained {kind} model yet. Train models on {kind} data first.")
+
+
+def _result(batch: Batch, rec: ModelRecord, b: dict, cfg: ProcessConfig, value: float, x: np.ndarray, last, mode: str, trigger: str) -> Prediction:
+    """One predicted value with its interval. `last` is the newest reading it was allowed to use."""
+    half = b["widths"].get(last.phase, b["widths"]["*"])
+    return Prediction(
+        batch_pk=batch.id, scope=batch.scope, target=rec.target, value=value, lower=value - half, upper=value + half,
+        status=spec_status(value, value - half, value + half, cfg.targets[rec.target]), phase=last.phase,
+        progress=1.0 if mode == "batch" else round(float(min(0.99, last.elapsed / b["cfg"].planned_total)), 4), reading_ts=last.ts.to_pydatetime(),
+        model_id=rec.id, algorithm=rec.algorithm, trigger=trigger, mode=mode, in_training=batch.id in b["train_batches"],
+        extrapolation=round(extrapolation(b, x), 4), created_at=datetime.now())
+
+
+def predict_course(db: Session, batch: Batch, cfg: ProcessConfig, points: list[dict]) -> list[dict]:
+    """What predict() says for several points of a batch, in one go and without storing anything. A point is {"phase": name} or {"progress": share}.
+
+    Cleaning only ever looks backwards. So the batch is cleaned once, and the first n rows are what cleaning the first n readings alone would give."""
+    out: list[dict] = [{"predictions": []} for _ in points]
+    raw, cleaned = load_readings(db, batch.id), {}
+    for rec in _models(db, batch, cfg).values():
+        b = load_bundle(rec)
+        own, key = b["cfg"], str(b["cfg"].feature_signature())
+        if key not in cleaned:
+            whole = clean_batch(raw, own)[0] if len(raw) else raw
+            cleaned[key] = whole, to_arrays(whole, own) if len(raw) else None
+        df, arrays = cleaned[key]
+        X, S, rows, at = [], [], [], []
+        for i, point in enumerate(points):
+            try:
+                part = _known(raw, own, **point)
+            except PredictionUnavailable as exc:
+                out[i]["error"] = str(exc)
+                continue
+            n, (t, V, ph) = len(part), arrays
+            if part.index[-1] != n - 1:  # phases that come back later leave gaps, so this part has to be cleaned on its own
+                alone = clean_batch(part, own)[0]
+                (t, V, ph), last = to_arrays(alone, own), alone.iloc[-1]
+            else:
+                last = df.iloc[n - 1]
+            X.append(array_features(t[:n], V[:n], ph[:n], own))
+            S.append(array_sequence(t[:n], V[:n], ph[:n], own))
+            rows.append((last, "batch" if n == len(raw) and batch.status == "completed" else "phase" if point.get("phase") else "partial"))
+            at.append(i)
+        if not at:
+            continue
+        meta = pd.DataFrame({"batch_pk": batch.id, "start": batch.start_time, "phase": [r.phase for r, _ in rows], "complete": [m == "batch" for _, m in rows],
+                             "progress": [min(1.0, float(r.elapsed) / own.planned_total) for r, _ in rows]})
+        values = b["model"].predict(Snapshots(np.array(X), np.array(S), meta, feature_names(own)))
+        for i, value, x, (last, mode) in zip(at, values, X, rows):
+            out[i]["phase"] = last.phase
+            out[i]["predictions"].append(prediction_dict(_result(batch, rec, b, cfg, float(value), x, last, mode, "course"), cfg))
+    return out
 
 
 def prediction_dict(p: Prediction, cfg: ProcessConfig) -> dict:

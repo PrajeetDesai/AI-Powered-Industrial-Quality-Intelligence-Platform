@@ -51,17 +51,26 @@ function sync(el, next) {
 }
 
 // --- formatting ---------------------------------------------------------------------------
-export const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
-export const sig = (v, n = 4) => (v == null || !Number.isFinite(v) ? "–" : Number(v.toPrecision(n)).toLocaleString("en-US", { maximumFractionDigits: 6 }));
+// Written out here, because the first call of the browser's own functions for this takes longer than all the rest of the text on a page.
+const two = (n) => String(n).padStart(2, "0"), MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+const round = (v, d) => { const text = String(Math.abs(v)); return (Number(text.includes("e") ? v.toFixed(d) : Math.sign(v) * `${Math.round(`${text}e${d}`)}e-${d}`) || 0).toFixed(d); }; // 1.005 becomes 1.01, and there is no minus before a zero
+/** 12345.6 becomes "12,345.6". */
+export const group = (v) => String(v).replace(/^(-?)(\d+)/, (_, sign, n) => sign + n.replace(/\B(?=(\d{3})+$)/g, ","));
+export const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? "–" : group(round(v, d)));
+export const sig = (v, n = 4) => (v == null || !Number.isFinite(v) ? "–" : group(Number(round(Number(v.toPrecision(n)), 6))));
 export const pct = (v, d = 0) => (v == null ? "–" : `${(v * 100).toFixed(d)}%`);
+/** "5 Dec" */
+export const day = (v) => { const t = new Date(v); return `${t.getDate()} ${MONTHS[t.getMonth()]}`; };
+/** "05 Dec 2026, 14:46", or only the time */
 export const dt = (v, withDate = true) => {
   if (!v) return "–";
-  return new Date(v).toLocaleString("en-GB", { ...(withDate ? { day: "2-digit", month: "short", year: "numeric" } : {}), hour: "2-digit", minute: "2-digit" });
+  const t = new Date(v), time = `${two(t.getHours())}:${two(t.getMinutes())}`;
+  return withDate ? `${two(t.getDate())} ${MONTHS[t.getMonth()]} ${t.getFullYear()}, ${time}` : time;
 };
 export const unit = (u) => (u && u !== "pH" && u !== "SG" ? ` ${u}` : "");
 /** A name inside a sentence: "Final pH" becomes "final pH", abbreviations stay as they are. */
 export const low = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
-export const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+export const count = (n, one, many = `${one}s`) => `${group(n)} ${n === 1 ? one : many}`;
 /** Minutes as "3 h 45 min". */
 export const span = (minutes) => { const m = Math.max(0, Math.round(minutes)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`; };
 
@@ -140,10 +149,19 @@ export async function load(el, fn) {
   try { const out = await fn(); if (out) fill(el, out); } catch (e) { fill(el, notice(e.status === 404 || e.status === 409 ? "" : "critical", e.message)); } finally { el.classList.remove("busy"); el.querySelectorAll(":scope > .sk").forEach((x) => x.remove()); }
 }
 
-/** Repeat while the tab is visible; a slow call never overlaps the next one. */
+/** Resolves as soon as the page is on screen. The browser may load a page before it is opened, for example while somebody types its address. */
+export const onScreen = new Promise((go) => { if (document.prerendering) document.addEventListener("prerenderingchange", go, { once: true }); else go(); });
+
+/** Repeat while the page is visible; a slow call never overlaps the next one. A page that was out of sight catches up as soon as it is seen again. */
 export function poll(fn, ms) {
   let stop = false;
-  (async () => { while (!stop) { await new Promise((r) => setTimeout(r, ms)); if (!document.hidden && !stop) { try { await fn(); } catch { /* the next round retries */ } } } })();
+  (async () => {
+    while (!stop) {
+      await new Promise((r) => setTimeout(r, ms));
+      if (document.hidden) await new Promise((r) => document.addEventListener("visibilitychange", r, { once: true }));
+      if (!stop) try { await fn(); } catch { /* the next round retries */ }
+    }
+  })();
   return () => { stop = true; };
 }
 
@@ -166,7 +184,7 @@ export const options = (list, chosen, all) => [all && h("option", { value: "" },
 
 export function pager(d, go) {
   const last = Math.max(1, Math.ceil(d.total / d.page_size));
-  return h("div", { class: "pager" }, h("span", {}, `${d.total.toLocaleString("en-US")} in total, page ${d.page} of ${last}`),
+  return h("div", { class: "pager" }, h("span", {}, `${group(d.total)} in total, page ${d.page} of ${last}`),
     h("button", { type: "button", class: "small", disabled: d.page <= 1, onclick: () => go(d.page - 1) }, icon("chevron-left"), "Previous"), h("button", { type: "button", class: "small", disabled: d.page >= last, onclick: () => go(d.page + 1) }, "Next", icon("chevron-right")));
 }
 

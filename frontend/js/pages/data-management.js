@@ -1,12 +1,15 @@
-import { api, API_BASE, fileUrl } from "../core/api.js";
+import { ahead, api, API_BASE, fileUrl } from "../core/api.js";
 import { icon } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
 import { say } from "../core/scene.js";
-import { $, act, ask, count, dt, fill, h, load, notice, options, plain, sure, table, tag, toast } from "../core/ui.js";
+import { $, act, ask, count, dt, fill, group, h, load, notice, options, plain, sure, table, tag, toast } from "../core/ui.js";
 
+ahead("/api/datasets", { scope: "production" });
+ahead("/api/datasets/versions");
+ahead("/api/demo/status");
 const settings = await initPage(), cfg = settings?.config;
 const map = $("#mapping"), outcome = $("#outcome"), drop = $("#drop"), file = $("#file");
-const size = (b) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024)).toLocaleString("en-US")} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+const size = (b) => (b < 1024 * 1024 ? `${group(Math.max(1, Math.round(b / 1024)))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 const step = (now) => [...$("#steps").children].forEach((li, i) => { li.className = i < now ? "done" : ""; if (i === now) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); });
 
 function mapping(d) {
@@ -48,7 +51,7 @@ function result(r) {
   step(2);
   outcome.hidden = false;
   fill(outcome, h("header", { class: "lead" }, h("h2", { class: "long" }, `Import of ${r.filename}`), h("div", {}, tag(r.status))),
-    notice(failed ? "critical" : s.rows_rejected ? "warning" : "good", failed ? "No row could be imported. See the reasons below and check the column mapping." : s.batches_changed === 0 ? "Nothing new: everything in this file was already stored. To replace stored readings, delete the upload together with its batches first." : `${count(s.rows_accepted, "row")} of ${s.rows_total.toLocaleString("en-US")} imported: ${count(s.batches_created, "new batch", "new batches")}, ${count(s.readings_added, "reading")}, ${count(s.measurements, "lab result")}.${s.batches_recognised ? ` ${count(s.batches_recognised, "batch was", "batches were")} recognised without a batch ID.` : ""}`),
+    notice(failed ? "critical" : s.rows_rejected ? "warning" : "good", failed ? "No row could be imported. See the reasons below and check the column mapping." : s.batches_changed === 0 ? "Nothing new: everything in this file was already stored. To replace stored readings, delete the upload together with its batches first." : `${count(s.rows_accepted, "row")} of ${group(s.rows_total)} imported: ${count(s.batches_created, "new batch", "new batches")}, ${count(s.readings_added, "reading")}, ${count(s.measurements, "lab result")}.${s.batches_recognised ? ` ${count(s.batches_recognised, "batch was", "batches were")} recognised without a batch ID.` : ""}`),
     settings.demo_mode && !failed && h("div", { class: "row after" }, "Your data is stored as production data, but the pages currently show demo data.", h("button", { class: "small primary", onclick: (e) => act(e.target, async () => { await api("/api/settings/view", { method: "PUT", body: { demo_mode: false } }); location.href = "/"; }) }, "Show production data")),
     issues.length ? [h("h3", {}, "What the validation found"), h("div", { class: "row tight" }, issues.map(([k, n]) => plain(`${k}: ${n}`)))] : null,
     Object.keys(s.missing_values).length ? h("p", { class: "hint after" }, `Missing sensor values: ${Object.entries(s.missing_values).map(([k, n]) => `${cfg.sensors[k]?.label || k} ${n}`).join(", ")}. They stay empty in storage; short gaps are filled only for the models.`) : null,
@@ -59,7 +62,7 @@ function result(r) {
 async function history() { // uploads are production data; they stay in sight while the pages show demo data
   const rows = (await Promise.all(["production", ...(settings.demo_mode ? ["demo"] : [])].map((scope) => api("/api/datasets", { query: { scope } })))).flat();
   return table([{ label: "File", value: (d) => h("strong", {}, d.filename) }, { label: "Data", value: (d) => (d.scope === "demo" ? tag("warning", "Demo") : tag("good", "Production")) }, { label: "Status", value: (d) => tag(d.status) }, { label: "Uploaded", value: (d) => dt(d.created_at), cls: "nowrap" }, { label: "Size", num: true, value: (d) => size(d.size_bytes) },
-    { label: "Rows imported", num: true, value: (d) => (d.summary ? `${d.summary.rows_accepted.toLocaleString("en-US")} of ${d.summary.rows_total.toLocaleString("en-US")}` : "–") }, { label: "Batches", num: true, value: (d) => d.summary?.batches_touched ?? "–" },
+    { label: "Rows imported", num: true, value: (d) => (d.summary ? `${group(d.summary.rows_accepted)} of ${group(d.summary.rows_total)}` : "–") }, { label: "Batches", num: true, value: (d) => d.summary?.batches_touched ?? "–" },
     { label: "", value: (d) => h("div", { class: "row tight end" }, d.scope === "production" && h("button", { class: "small", onclick: (e) => act(e.target, async () => mapping(await api(`/api/datasets/${d.id}`, { query: { preview: true } }))) }, d.status === "processed" ? "Import again" : "Map columns"),
       d.summary && h("button", { class: "small", onclick: (e) => act(e.target, async () => result(await api(`/api/datasets/${d.id}`))) }, "Details"), h("a", { class: "btn small", href: fileUrl(`/api/datasets/${d.id}/original`) }, icon("download"), "Original"),
       d.scope === "production" && h("button", { class: "small danger", onclick: (e) => remove(e.target, d) }, icon("trash-2"), "Delete")) }], rows, { empty: "Nothing has been uploaded yet.", cls: "fit-l" });
@@ -67,7 +70,7 @@ async function history() { // uploads are production data; they stay in sight wh
 
 async function versions() {
   const rows = await api("/api/datasets/versions"), names = (o, f) => Object.entries(o).map(([t, v]) => `${cfg.targets[t]?.label || t} ${f(v)}`).join(", ");
-  return table([{ label: "Version", num: true, value: (v) => v.number }, { label: "Recorded", value: (v) => dt(v.created_at), cls: "nowrap" }, { label: "Reason", value: (v) => v.source }, { label: "Batches", num: true, value: (v) => v.batches.toLocaleString("en-US") }, { label: "Readings", num: true, value: (v) => v.readings.toLocaleString("en-US") },
+  return table([{ label: "Version", num: true, value: (v) => v.number }, { label: "Recorded", value: (v) => dt(v.created_at), cls: "nowrap" }, { label: "Reason", value: (v) => v.source }, { label: "Batches", num: true, value: (v) => group(v.batches) }, { label: "Readings", num: true, value: (v) => group(v.readings) },
     { label: "Lab results", value: (v) => names(v.measurements, (n) => n) }, { label: "Models trained on it", value: (v) => names(v.models, (n) => `v${n.join(", v")}`) || "–" }, { label: "Fingerprint", value: (v) => h("code", { title: v.fingerprint }, v.fingerprint.slice(0, 12)) }], rows, { empty: "The first version is recorded with the first finished batch that has a lab result.", cls: "fit-l" });
 }
 

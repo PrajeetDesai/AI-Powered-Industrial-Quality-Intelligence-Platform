@@ -1,13 +1,15 @@
-import { api, batchPath } from "../core/api.js";
+import { ahead, api, batchPath } from "../core/api.js";
 import { canvasIn, COLORS, line } from "../core/charts.js";
 import { colorOf, icon, iconFor, toneOf } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
 import { photo, stagePhoto } from "../core/photos.js";
-import { changePhoto, embers, say, still, word } from "../core/scene.js";
+import { changePhoto, embers, gentle, say, word } from "../core/scene.js";
 import { $, act, anomalyLink, doubt, dt, empty, fill, forecast, h, load, longId, notice, num, options, param, patch, pct, pills, poll, refreshMs, span, table, tag, toast, unit } from "../core/ui.js";
 import { Vessel } from "../core/vessel.js";
 import { backing, delta, hottest, qualityRow, range, remarks, spark, warmth } from "../core/visuals.js";
 
+ahead("/api/predictions/live");
+ahead("/api/models");
 const settings = await initPage(), cfg = settings?.config, scene = $(".scene");
 const pick = $("#batch"), target = $("#target"), vessel = new Vessel($("#vessel"));
 let models = new Map(), shown = null; // shown: the batch on screen with its stored predictions and the way of its forecast
@@ -67,13 +69,15 @@ function melt(b, r) {
 }
 
 const STEP = 5, ways = new Map(); // batch and models -> the predictions at every 5% of the planned time
-/** What the current models say for every earlier point of the batch. Each point is asked for once and nothing is stored. */
+/** What the current models say for every earlier point of the batch. They are asked again when the batch has passed the next point. Nothing is stored. */
 async function wayOf(b) {
-  const key = [b.batch_id, ...b.predictions.map((p) => p.model_id)].join(" "), known = ways.get(key) || ways.set(key, new Map()).get(key), open = [];
-  if (b.predictions.length) for (let at = STEP; at < b.progress * 100 - 1; at += STEP) if (!known.has(at)) open.push(at);
-  const ask = async () => { while (open.length) { const at = open.shift(); known.set(at, await api("/api/predictions/run", { method: "POST", body: { batch_id: b.batch_id, progress: at / 100, store: false } }).then((d) => d.predictions, (e) => { if (!e.status) throw e; return []; })); } }; // too few readings at that point: no prediction
-  await Promise.all([ask(), ask(), ask(), ask()]);
-  return [...known].sort(([x], [y]) => x - y).filter(([at]) => at < b.progress * 100 - 1).flatMap(([, list]) => list);
+  const key = [b.batch_id, ...b.predictions.map((p) => p.model_id)].join(" "), steps = Math.ceil((b.progress * 100 - 1) / STEP) - 1;
+  if (!b.predictions.length || steps < 1) return [];
+  if (ways.get(key)?.steps !== steps) {
+    const { points } = await api("/api/predictions/course", { query: { batch_id: b.batch_id, step: STEP } }).catch((e) => { if (!e.status) throw e; return { points: [] }; });
+    ways.set(key, { steps, list: points.flatMap((p) => p.predictions) });
+  }
+  return ways.get(key).list;
 }
 /** One parameter from its first prediction to the newest. */
 const course = (key) => [...new Map([...shown.way, ...shown.b.predictions].filter((p) => p.target === key).map((p) => [p.reading_ts, p])).values()];
@@ -92,7 +96,7 @@ function cards() {
   patch(root, !has ? empty("No trained model yet.", h("a", { class: "btn primary", href: "/pages/model-performance.html" }, "Train models")) : b.predictions.length ? [b.predictions.map(probe), doubt(b)] : empty("The first prediction follows after two readings."));
   for (const p of b.predictions) {
     const key = `${b.batch_id} ${p.target}`, now = num(p.value, p.decimals), el = root.querySelector(`[data-target="${CSS.escape(p.target)}"] > b`);
-    if (last.has(key) && last.get(key) !== now && !still) el?.animate([{ color: "#ffd98a", textShadow: "0 0 34px #ff8a1f" }, { color: "#f7f4f0", textShadow: "0 0 0 transparent" }], { duration: 1500, easing: "ease-out" });
+    if (last.has(key) && last.get(key) !== now && !gentle) el?.animate([{ color: "#ffd98a", textShadow: "0 0 34px #ff8a1f" }, { color: "#f7f4f0", textShadow: "0 0 0 transparent" }], { duration: 1500, easing: "ease-out" });
     last.set(key, now);
   }
 }
@@ -151,7 +155,7 @@ function trends(r) {
     patch($(`#ends-${k}`), known.length ? [["Min", Math.min(...known)], ["Average", known.reduce((a, v) => a + v, 0) / known.length], ["Max", Math.max(...known)]].map(([t, v]) => h("span", {}, `${t} ${num(v, d)}`)) : null);
     line(canvasIn($(`#s-${k}`), "tiny", `${s.label} trend`), { labels: r.elapsed, numeric: true, now: true, bare: true, quiet: true, series: [{ label: s.label, data, color: COLORS[k] || "--s1", area: true, width: 2.4 }] });
   }
-  if (fresh && !still) root.querySelectorAll(".who .icon").forEach((x) => x.animate([{ transform: "scale(1.5)", opacity: 1 }, { transform: "none" }], { duration: 900, easing: "ease-out" }));
+  if (fresh && !gentle) root.querySelectorAll(".who .icon").forEach((x) => x.animate([{ transform: "scale(1.5)", opacity: 1 }, { transform: "none" }], { duration: 900, easing: "ease-out" }));
   const changes = r.phase.flatMap((p, i) => (i === 0 || p !== r.phase[i - 1] ? [{ name: p, at: r.elapsed[i] / end }] : [])), step = [5, 15, 30, 60, 120, 240, 480, 1440].find((x) => end / x <= 8) || end;
   patch($("#seams"), changes.map((x, i) => h("i", { style: { left: `${(x.at * 100).toFixed(2)}%`, width: `${(((changes[i + 1]?.at ?? 1) - x.at) * 100).toFixed(2)}%` } }, h("span", {}, x.name))));
   patch($("#minutes"), Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => h("span", { style: { left: `${((i * step) / end) * 100}%` } }, i ? String(i * step) : "0 min")));
@@ -174,8 +178,11 @@ $("#sensors").addEventListener("pointermove", (e) => {
 $("#sensors").addEventListener("pointerleave", () => { if (cursor != null) { cursor = null; readout(); } });
 
 // --- keeping up with the plant --------------------------------------------------------------------
-async function refresh() {
-  const d = await api("/api/predictions/live");
+let drawn = null; // what is on screen, so that nothing is drawn again while nothing changes
+async function refresh(all = true) {
+  if (all) drawn = null;
+  const { server_time: _, ...d } = await api("/api/predictions/live"), now = JSON.stringify([d, pick.value]);
+  if (now === drawn) return;
   const ids = d.batches.map((b) => b.batch_id), wish = pick.value || param("batch"), keep = ids.includes(wish) ? wish : ids[0];
   if ([...pick.options].map((o) => o.value).join() !== ids.join()) fill(pick, options(ids.map((i) => [i, i]), keep));
   const b = d.batches.find((x) => x.batch_id === keep);
@@ -192,6 +199,7 @@ async function refresh() {
   melt(b, r);
   draw();
   trends(r);
+  drawn = JSON.stringify([d, keep]);
 }
 
 pick.addEventListener("change", () => load($("#quality"), refresh));
@@ -208,4 +216,4 @@ $("#partial").addEventListener("submit", (e) => {
     refresh();
   });
 });
-if (cfg) { await Promise.all([simulator().catch(() => {}), load($("#quality"), refresh)]); poll(async () => { await refresh(); await simulator(); }, refreshMs(settings)); }
+if (cfg) { await Promise.all([simulator().catch(() => {}), load($("#quality"), refresh)]); poll(async () => { await refresh(false); await simulator(); }, refreshMs(settings)); }

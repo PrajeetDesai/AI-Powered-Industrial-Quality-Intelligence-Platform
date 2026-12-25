@@ -1,10 +1,10 @@
 // The frame of every page: bar, process line, plant map, scene, sign-in, notifications and tooltips.
-import { api, onSignIn } from "./api.js";
+import { ahead, api, onSignIn } from "./api.js";
 import { retheme } from "./charts.js";
 import { icon, knowParameters } from "./icons.js";
 import { photo } from "./photos.js";
-import { gentle, openScene, say, still } from "./scene.js";
-import { $, act, dt, empty, fill, h, poll, refreshMs, skeleton, svg, tag, toast } from "./ui.js";
+import { gentle, openScene, say } from "./scene.js";
+import { $, act, dt, empty, fill, h, onScreen, poll, refreshMs, skeleton, svg, tag, toast } from "./ui.js";
 
 const NAV = [ // page, full name, short name, icon, what it is for, photo
   ["Overview", [["index", "Executive Dashboard", "Dashboard", "layout-dashboard", "Quality, risk and model health at a glance", "refinery"], ["batch-monitoring", "Batch Monitoring", "Batch monitoring", "layers", "Every batch from its first reading to the lab result", "vessels"],
@@ -34,7 +34,7 @@ function showTheme() {
 }
 export function setTheme(theme) {
   const change = () => { root.dataset.theme = theme; store("qs-look", theme); showTheme(); };
-  if (still || !document.startViewTransition || document.hidden) change(); else document.startViewTransition({ update: change, types: ["theme"] });
+  if (gentle || !document.startViewTransition || document.hidden) change(); else document.startViewTransition({ update: change, types: ["theme"] });
 }
 const themeButton = (id) => h("button", { id, class: "round theme", onclick: () => setTheme(root.dataset.theme === "dark" ? "light" : "dark") });
 
@@ -176,7 +176,7 @@ function processLine(at) {
     new Image().src = photo(pic); // the big one is there when the page opens
   });
   dock.addEventListener("pointerleave", () => peek.classList.remove("on"));
-  let last = scrollY;
+  let last = 0;
   addEventListener("scroll", () => {
     const y = scrollY, end = innerHeight + y > document.body.scrollHeight - 260;
     if (Math.abs(y - last) < 10 && !end) return;
@@ -227,6 +227,7 @@ function glide(main) {
 
 /** Puts the frame around the page's <main>. Returns the settings (null if the API is down). */
 export async function initPage() {
+  ahead("/api/settings"); // the answer comes while the frame is built
   const main = $("main"), key = document.body.dataset.page, title = document.title.split(" | ")[0], at = STATIONS.findIndex(([k]) => k === key), scene = $(".scene", main);
   const foot = h("footer", {}, h("div", { class: "safe" }, icon("shield-check"), h("span", {}, "Read-only: no command is ever sent to plant equipment.")), themeButton(null)), map = plantMap(key, foot), search = finder();
   const bar = h("header", { class: "topbar" }, h("a", { class: "brand", href: "/", "aria-label": "Industrial AI, to the dashboard" }, logo(), h("span", {}, "Industrial AI")), h("span", { class: "where", "aria-hidden": "true" }, title), h("span", { class: "gap" }),
@@ -249,7 +250,7 @@ export async function initPage() {
   showTheme();
   const voice = $(".voice", scene), settle = () => bar.classList.toggle("stuck", scrollY > voice.offsetTop - 84); // the bar gets a background before the headline slides under it
   addEventListener("scroll", settle, { passive: true });
-  settle();
+  requestAnimationFrame(settle);
   const fonts = Promise.race([Promise.all([document.fonts.load("500 12px Archivo"), document.fonts.load("650 20px Anybody")]), new Promise((r) => setTimeout(r, 1000))]); // charts are painted once, so the fonts have to be there first
   let s;
   try { [s] = await Promise.all([api("/api/settings"), fonts]); }
@@ -264,7 +265,6 @@ export async function initPage() {
   knowParameters(Object.keys(s.config.targets));
   document.body.dataset.scope = s.demo_mode ? "demo" : "production"; // synthetic data is always labelled, in the bar of every page
   if (s.protected) foot.append(h("button", { class: "small", onclick: (e) => act(e.target, async () => { await api("/api/session", { method: "DELETE" }); location.reload(); }) }, icon("log-out"), "Sign out"));
-  notifications().catch(() => { /* the next round retries */ });
-  poll(notifications, refreshMs(s));
+  onScreen.then(() => { notifications().catch(() => { /* the next round retries */ }); poll(notifications, refreshMs(s)); }); // a message counts as seen, so it has to wait for somebody who can see it
   return s;
 }

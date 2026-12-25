@@ -1,4 +1,4 @@
-import { api } from "../core/api.js";
+import { ahead, api } from "../core/api.js";
 import { bars, canvasIn } from "../core/charts.js";
 import { icon, iconFor, toneOf } from "../core/icons.js";
 import { initPage } from "../core/layout.js";
@@ -6,6 +6,7 @@ import { say } from "../core/scene.js";
 import { $, act, count, dt, empty, fill, h, load, low, notice, num, options, param, patch, pct, pills, sure, table, tag, tile, toast, unit } from "../core/ui.js";
 import { bar, filled } from "../core/visuals.js";
 
+for (const part of ["", "/readiness", "/jobs"]) ahead(`/api/models${part}`);
 const settings = await initPage(), cfg = settings?.config, target = $("#target");
 const name = (t) => cfg.targets[t]?.label || t;
 const ABOUT = { ridge: ["trending-up", "Linear baseline to beat"], random_forest: ["git-branch", "Average of many decision trees"], xgboost: ["zap", "Boosted decision trees"], catboost: ["layers", "Boosted trees with symmetric splits"], lstm: ["brain-circuit", "Neural network that reads the sensor curves in order"] };

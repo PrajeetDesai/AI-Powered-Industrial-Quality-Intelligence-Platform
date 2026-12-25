@@ -2,16 +2,16 @@
 (() => {
   const saved = (key) => { try { return localStorage.getItem(key); } catch { return null; } }; // storage blocked: use the default
   document.documentElement.dataset.theme = saved("qs-look") || "dark";
-  // Motion: "full", "gentle" (nothing large moves) or "off". Without a choice the system decides. Windows servers ask every browser for less motion, so the page offers to turn it on.
+  // Motion: "full", "gentle" (nothing moves by itself) or "off". Without a choice the system decides. Windows servers ask every browser for less motion, so the page offers to turn it on.
   const motion = document.documentElement.dataset.motion = saved("qs-motion") || (matchMedia("(prefers-reduced-motion: reduce)").matches ? "gentle" : "full");
+  if (motion !== "full") return;
   // From page to page the picture moves along the process line: to the right for a later station, to the left for an earlier one.
+  document.head.append(Object.assign(document.createElement("style"), { textContent: "@view-transition { navigation: auto; }" }));
   const order = ["index", "batch-monitoring", "live-prediction", "batch-analysis", "actual-vs-predicted", "anomalies", "feature-importance", "model-performance", "reports", "data-management", "settings"];
   const place = (url) => Math.max(0, order.indexOf(new URL(url).pathname.replace(/^\/pages\/|\.html$/g, "")));
   addEventListener("pagereveal", (e) => {
     const from = window.navigation?.activation?.from?.url;
-    if (!e.viewTransition) return;
-    if (motion === "off") e.viewTransition.skipTransition();
-    else e.viewTransition.types.add(motion === "gentle" ? "fade" : from && place(from) > place(location.href) ? "back" : "forward");
+    e.viewTransition?.types.add(from && place(from) > place(location.href) ? "back" : "forward");
   });
   // The browser drops the animation when a page takes long to open or changes twice in a row. The page itself is fine then, so nothing is reported.
   addEventListener("unhandledrejection", (e) => { if (e.reason instanceof DOMException && /transition/i.test(e.reason.message)) { e.preventDefault(); e.stopImmediatePropagation(); } });

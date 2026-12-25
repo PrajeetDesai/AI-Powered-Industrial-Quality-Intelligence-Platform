@@ -1,17 +1,20 @@
 """The real server process started with run.py: it has to survive clients that vanish and floods of connections."""
 import logging
 import os
+import re
 import socket
 import struct
 import subprocess
 import sys
 import threading
 import time
+from http.client import HTTPConnection
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
 import pytest
 
+import frontend_server
 from backend.core.config import ROOT
 from backend.core.logs import recent, setup_logging
 from frontend_server import Server, on_each_address
@@ -71,6 +74,48 @@ def test_every_address_answers(server):
     for a in _addresses():
         assert [_status(a, api), _status(a, api, "/docs"), _status(a, docs, "/docs"), _status(a, web, "/")] == [200] * 4
         assert _status(a, web, "/../run.py") == _status(a, web, "/js/") == 404
+
+
+def test_browsers_keep_the_files_of_a_page(server):
+    """A page names its files with their version. So a browser loads them once, and over one connection."""
+    api, _, web = server
+    line = HTTPConnection("127.0.0.1", web, timeout=10)
+
+    def get(path, method="GET"):
+        line.request(method, path)
+        r = line.getresponse()
+        return r.status, r.headers["Cache-Control"], r.read().decode("utf-8", "replace")
+    forever = "public, max-age=31536000, immutable"
+    status, cache, page = get("/")
+    first = line.sock
+    files = re.findall(r'(?:href|src)="(/[^"]+\.(?:css|js|woff2|jpg|svg))"', page)
+    assert (status, cache) == (200, "no-cache") and len(files) > 10 and len({re.match(r"/v/[0-9a-f]{10}/", f)[0] for f in files}) == 1  # one version for the whole page
+    for f in files:
+        assert get(f, "HEAD") == (200, forever, "") and get(f)[:2] == (200, forever)
+    version = files[0][:13]
+    assert get(f"{version}/js/config.js") == (200, forever, f"export const API_PORT = {api};\n") == (200, forever, get("/js/config.js")[2])
+    assert get("/js/config.js")[1] == get("/css/theme.css")[1] == get(f"{version}/pages/reports.html")[1] == "no-cache"  # without a version, or a page itself
+    assert line.sock is first
+    for path in (f"{version}/nothing.js", f"{version}/../run.py", f"{version}/js/", "/v/123/css/theme.css"):
+        assert get(path)[:2] == (404, "no-cache"), path
+    line.close()
+
+
+def test_the_version_follows_the_files(tmp_path, monkeypatch):
+    (tmp_path / "a.css").write_text("a{}")
+    monkeypatch.setattr(frontend_server, "DIRECTORY", tmp_path)
+
+    def version():
+        monkeypatch.setattr(frontend_server, "_version", (0.0, ""))
+        return frontend_server.version()
+    one = version()
+    assert one == version()
+    (tmp_path / "b.css").write_text("b{}")
+    two = version()
+    os.utime(tmp_path / "b.css", (1, 1))  # saved again with the same name and size
+    three = version()
+    monkeypatch.setattr(frontend_server, "BACKEND_PORT", 1)
+    assert len({one, two, three, version()}) == 4
 
 
 def test_clients_that_vanish_do_not_stop_the_servers(server):

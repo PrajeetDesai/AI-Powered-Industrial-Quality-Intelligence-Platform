@@ -19,9 +19,10 @@ from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
 
 from backend.api import analysis, anomalies, batches, dashboard, datasets, demo, explain, models, predictions, reports, sensors, session, settings
+from backend.api.answers import Answers
 from backend.core import config, security
 from backend.core.logs import setup_logging
-from backend.database.session import SessionLocal, active_scope, init_db
+from backend.database.session import SessionLocal, active_scope, init_db, stop_watching
 from backend.demo.simulator import simulator
 from backend.ingestion.reader import IngestionError
 from backend.ml.jobs import sync_jobs
@@ -46,11 +47,15 @@ async def lifespan(_: FastAPI):
     threading.Thread(target=warm_up, args=(scope,), daemon=True).start()
     yield
     await simulator.stop()
+    stop_watching()
     log.info("stopped")
 
 
 app = FastAPI(title="Industrial AI", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None,
               description="Industrial quality intelligence. Read-only towards the plant: data comes in, no command ever goes out to a PLC, DCS or machine.")
+
+
+app.add_middleware(Answers)  # added first, so it is the innermost layer: _guard below has checked the access before
 
 
 @app.exception_handler(IngestionError)

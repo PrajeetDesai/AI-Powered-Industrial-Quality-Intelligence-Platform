@@ -1,11 +1,12 @@
-import { api, openLevels } from "../core/api.js";
+import { ahead, api, openLevels } from "../core/api.js";
 import { canvasIn, line } from "../core/charts.js";
 import { colorOf, toneOf } from "../core/icons.js";
 import { alertItem, initPage } from "../core/layout.js";
-import { embers, gentle, rise, say, spot, still, word } from "../core/scene.js";
-import { $, anomalyLink, batchLink, count, dt, empty, fill, h, load, notice, num, options, patch, pct, pills, poll, refreshMs, svg, tag, unit, worst } from "../core/ui.js";
+import { embers, gentle, rise, say, spot, word } from "../core/scene.js";
+import { $, anomalyLink, batchLink, count, dt, empty, fill, group, h, load, notice, num, options, patch, pct, pills, poll, refreshMs, svg, tag, unit, worst } from "../core/ui.js";
 import { bar, closeness, filled, phaseBar, range, split, strip } from "../core/visuals.js";
 
+ahead("/api/dashboard/summary");
 const settings = await initPage(), cfg = settings?.config, scene = $(".scene"), pins = $("#stats"), target = $("#target");
 
 async function trend() {
@@ -62,15 +63,15 @@ function figures(d, s) { // s: open anomalies by severity
     pin("first", d.right_first_time == null ? "info" : "good", "/pages/batch-analysis.html", "Right first time", pct(d.right_first_time), `of the last ${d.window} batches, every parameter in spec`, recentBatches(d)),
     pin("risk", d.out_of_spec ? "critical" : d.at_risk ? "warning" : "good", "/pages/live-prediction.html", "Batches at risk", d.models.length ? risky : "–", d.models.length ? `${d.out_of_spec} predicted out of spec, ${d.at_risk} close to a limit` : "Train the models to see predictions",
       split([{ n: states.length - risky, tone: "good", label: "on course" }, { n: d.at_risk, tone: "warning", label: "close to a limit" }, { n: d.out_of_spec, tone: "critical", label: "predicted out of spec" }])),
-    pin("open", s.critical ? "critical" : a.open ? "warning" : "good", "/pages/anomalies.html", "Open anomalies", a.open.toLocaleString("en-US"), `${s.critical} critical, ${s.high} high, ${s.warning} warnings`,
+    pin("open", s.critical ? "critical" : a.open ? "warning" : "good", "/pages/anomalies.html", "Open anomalies", group(a.open), `${s.critical} critical, ${s.high} high, ${s.warning} warnings`,
       split([{ n: s.critical, tone: "critical", label: "critical" }, { n: s.high, tone: "high", label: "high" }, { n: s.warning, tone: "warning", label: "warnings" }])));
   if (first) {
     pins.before(leads);
     place();
     new ResizeObserver(place).observe(scene);
     $(".photo", scene).addEventListener("load", place);
-    if (!still) pins.querySelectorAll(".pin").forEach((el, i) => el.animate(gentle ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: "translateY(30px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 350 + i * 130, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "backwards" }));
-    rise($("[data-value=open]", pins), a.open, (v) => Math.round(v).toLocaleString("en-US"));
+    if (!gentle) pins.querySelectorAll(".pin").forEach((el, i) => el.animate([{ transform: "translateY(30px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 700, delay: 150 + i * 90, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "backwards" }));
+    rise($("[data-value=open]", pins), a.open, (v) => group(Math.round(v)));
     if (d.right_first_time != null) rise($("[data-value=first]", pins), d.right_first_time, (v) => pct(v));
   } else if (pins.classList.contains("free")) place();
   const n = d.batches.running, live = "/pages/live-prediction.html";
@@ -91,24 +92,29 @@ const model = (m) => h("a", { style: toneOf(m.target), href: `/pages/model-perfo
   h("dl", {}, [["Typical error", num(m.metrics.test.mae, 4), "Mean absolute error"], ["RMSE", num(m.metrics.test.rmse, 4), "Weights large errors more"], ["Range right", pct(m.metrics.coverage), "How often the lab result was inside the predicted range, on batches the model had not seen"]].map(([k, v, tip]) => h("div", { title: tip }, h("dt", {}, k), h("dd", {}, v)))),
   h("p", { class: "hint" }, `Trained ${dt(m.created_at)}${m.demo ? " on demo data" : ""}`), m.info.warning && notice("critical", m.info.warning));
 
-async function refresh() {
-  const d = await api("/api/dashboard/summary"), levels = await openLevels(d.anomalies);
-  if (!target.options.length) { fill(target, options(d.quality.map((q) => [q.target, q.label]))); trend(); }
+let drawn = null; // what is on screen, so that nothing is drawn again while nothing changes
+async function refresh(all = true) {
+  if (all) drawn = null;
+  const d = await api("/api/dashboard/summary"), levels = await openLevels(d.anomalies), now = JSON.stringify([d, levels]);
+  if (now === drawn) return;
   figures(d, levels);
   patch($("#running"), !d.batches.total ? empty("There are no batches yet. Upload historical data, or load the demo data to explore the platform.", h("a", { class: "btn primary", href: "/pages/data-management.html" }, "Add data")) : d.running.length ? d.running.map(lane) : empty("No batch is running."));
   const rated = d.quality.filter((x) => x.in_spec != null);
   patch($("#inspec"), rated.length ? [h("p", {}, `In spec, last ${d.window} batches`), rated.map(rate)] : null);
   patch($("#alerts"), d.anomalies.recent.length ? d.anomalies.recent.slice(0, 6).map(alertItem) : empty("No open anomalies."));
   patch($("#models"), d.models.length ? d.models.map(model) : empty("No models trained yet.", h("a", { class: "btn primary", href: "/pages/model-performance.html" }, "Train models")));
+  drawn = now;
 }
 
 if (settings) {
   embers(scene, { x: 2, y: 52, w: 10, h: 8, n: 7, dx: 50, dy: -170 });
   embers(scene, { x: 46, y: 46, w: 6, h: 6, n: 7, dx: 60, dy: -190 });
+  fill(target, options(Object.entries(cfg.targets).map(([k, t]) => [k, t.label])));
   pills(target, "Quality parameter", toneOf);
   target.addEventListener("change", trend);
+  trend();
   await load($("#running"), refresh);
   document.querySelectorAll("main .sk").forEach((x) => x.remove()); // nothing arrived for these
-  poll(refresh, refreshMs(settings));
+  poll(() => refresh(false), refreshMs(settings));
   poll(trend, refreshMs(settings, 6));
 }

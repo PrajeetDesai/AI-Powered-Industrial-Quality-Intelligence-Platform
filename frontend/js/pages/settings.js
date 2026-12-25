@@ -1,10 +1,11 @@
-import { api } from "../core/api.js";
+import { ahead, api } from "../core/api.js";
 import { icon, iconFor } from "../core/icons.js";
 import { initPage, setTheme } from "../core/layout.js";
 import { photo, PHOTOS } from "../core/photos.js";
 import { say, setMotion } from "../core/scene.js";
 import { $, act, dt, fill, h, load, options, sure, table, tag, toast } from "../core/ui.js";
 
+ahead("/api/system");
 const settings = await initPage(), root = $("#config"), state = h("p", { class: "hint", role: "status" }, "Changes take effect when you save.");
 let cfg = settings?.config;
 
@@ -49,7 +50,7 @@ function view() {
   const motion = (key, text, about) => h("label", { class: "choice" }, h("input", { type: "radio", name: "motion", value: key, checked: page.motion === key, onchange: () => setMotion(key) }), h("i", { class: "dot" }), h("span", {}, h("b", {}, text), h("small", {}, about)));
   addEventListener("themechange", mark);
   mark();
-  fill($("#view"), looks, h("h3", {}, "Motion"), h("div", { class: "choices", id: "motion", role: "radiogroup", "aria-label": "Motion" }, motion("full", "Full", "Everything moves: embers, heat scans and page changes"), motion("gentle", "Calm", "Values and lamps still move, large movements do not"), motion("off", "None", "Nothing moves")));
+  fill($("#view"), looks, h("h3", {}, "Motion"), h("div", { class: "choices", id: "motion", role: "radiogroup", "aria-label": "Motion" }, motion("full", "Full", "Everything moves: embers, heat scans and page changes"), motion("gentle", "Calm", "Nothing moves by itself. The fastest choice for computers without a graphics card"), motion("off", "None", "Not even buttons and menus move")));
 }
 
 function live() {
